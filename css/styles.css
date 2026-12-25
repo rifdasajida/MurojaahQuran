@@ -1,7 +1,8 @@
+/* Font mushaf standar Indonesia, buatan LPMQ Kemenag */
 @font-face {
-  font-family: 'UthmanicHafs';
-  src: url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2');
-  font-display: swap;
+  font-family: 'LPMQ Isep Misbah';
+  src: url('https://cdn.jsdelivr.net/gh/kangismet/lpmq-font@4b9c9e47b9a3306a84990c592d683a4bb775e6f8/fonts/LPMQ-Isep-Misbah.woff2') format('woff2');
+  font-display: block;
 }
 
 /* ══════════════════════════════════════════
@@ -13,6 +14,7 @@
   --surface2:    #ECF0ED;
   --border:      rgba(0,0,0,0.09);
   --text:        #1A2820;
+  --text-ar:     #0B110E; /* tulisan ayat: lebih pekat, karena goresan font mushaf tipis */
   --muted:       #4A6355;       /* was #6B8A7A — now 5.2:1 on white */
   --muted2:      #637A6E;       /* was #9EB8A8 — now 4.6:1 on white */
   --disabled:    #96A89E;       /* was #C8D9CF — now 3:1 (WCAG for non-text) */
@@ -35,7 +37,7 @@
   --nav-h:       64px;
   --font:        'Plus Jakarta Sans', sans-serif;
   --font-mono:   'JetBrains Mono', monospace;
-  --font-ar:     'UthmanicHafs', 'Amiri', serif;
+  --font-ar:     'LPMQ Isep Misbah', 'Amiri', serif;
 
   --shadow-sm:   0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.04);
   --shadow-md:   0 4px 12px rgba(0,0,0,0.07);
@@ -715,22 +717,22 @@ body.page-hafalan-active #app {
 /* Arabic word */
 .w {
   font-family: var(--font-ar);
-  font-size: clamp(26px, 7vw, 36px);
+  font-size: clamp(26px, 7.4vw, 34px);
+  -webkit-text-stroke: 0.3px currentColor;
   cursor: default; padding: 2px 3px;
   border-radius: 5px; display: inline;
   transition: background .2s, color .2s;
-  line-height: 2.6;
+  line-height: 2.25;
 }
-.w.idle    { color: var(--text); }
+.w.idle    { color: var(--text-ar); }
 .w.cursor  {
   color: var(--accent-dark);
   background: rgba(45,155,111,0.18);
   animation: cursorGlow 1s ease-in-out infinite;
-  font-weight: 600;
   box-shadow: 0 0 0 2px rgba(45,155,111,0.35);
   border-radius: 5px;
 }
-.w.correct { color: #2D7A50; background: rgba(45,155,111,0.12); border-radius: 4px; }
+.w.correct { color: #1B5E3A; background: rgba(45,155,111,0.12); border-radius: 4px; }
 .w.wrong   { color: #C04040; background: rgba(217,79,79,0.13); text-decoration: underline wavy rgba(217,79,79,0.5); border-radius: 4px; }
 .w.unsure  { color: #8A5A00; background: rgba(240,180,40,0.22); text-decoration: underline dotted rgba(176,120,0,0.7); border-radius: 4px; }
 .w.passed  { color: rgba(26,40,32,0.28); }
@@ -741,11 +743,13 @@ body.page-hafalan-active #app {
   50%{ background: rgba(45,155,111,.30); box-shadow: 0 0 0 3px rgba(45,155,111,.45); }
 }
 
-.ayah-row { direction: rtl; text-align: justify; margin-bottom: 8px; line-height: 2.8; padding: 6px 8px; border-radius: 8px; transition: background 0.3s; }
+.ayah-row { direction: rtl; text-align: right; padding: 6px 8px 10px; transition: background 0.3s; }
+.ayah-row + .ayah-row { border-top: 1px solid var(--border); }
+.ayah-end { white-space: nowrap; }
 .ayah-row.playing { background: rgba(45,155,111,0.06); box-shadow: 0 0 0 1.5px rgba(45,155,111,0.2); }
 .ayah-row.current-reading { background: rgba(45,155,111,0.05); border-right: 3px solid var(--accent); }
-.ayah-number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid rgba(45,155,111,0.25); border-radius: 50%; font-size: 10px; color: var(--accent); margin-left: 6px; vertical-align: middle; font-family: var(--font); }
-.bismillah { text-align: center; font-family: var(--font-ar); font-size: clamp(24px, 6vw, 34px); color: var(--gold); margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); line-height: 2.2; }
+.ayah-number { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1.5px solid rgba(45,155,111,0.45); border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--accent-dark); margin: 0 6px; vertical-align: middle; font-family: var(--font); }
+.bismillah { text-align: center; font-family: var(--font-ar); font-size: clamp(22px, 5.8vw, 28px); color: var(--gold); margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); line-height: 2.2; }
 
 .hafalan-controls {
   padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 12px));
@@ -836,7 +840,7 @@ body.page-hafalan-active #app {
 .retry-audio-btn:active { transform: scale(0.96); }
 /* Word animations */
 .w { transition: all 0.15s ease; }
-.w.correct { color: #2D7A50; background: rgba(45,155,111,0.1); border-radius: 3px; }
+.w.correct { color: #1B5E3A; background: rgba(45,155,111,0.1); border-radius: 3px; }
 .w.wrong   { color: #C04040; background: rgba(217,79,79,0.1); text-decoration: underline wavy rgba(217,79,79,0.5); border-radius: 3px; animation: wrongShake 0.25s ease; }
 .w.interim {
   color: #8B3E00;
@@ -1209,17 +1213,18 @@ body.page-hafalan-active #app {
 .sambung-lbl { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); font-family: var(--font-mono); margin-bottom: 12px; }
 .sambung-prompt-ar {
   font-family: var(--font-ar);
-  font-size: clamp(24px, 6vw, 32px);
+  font-size: clamp(24px, 6.4vw, 30px);
+  -webkit-text-stroke: 0.3px currentColor;
   direction: rtl; text-align: right;
-  color: var(--text); line-height: 2.4;
+  color: var(--text-ar); line-height: 2.1;
   margin-bottom: 10px; min-height: 60px;
 }
 .sambung-surah-info { font-size: 12px; color: var(--muted); font-weight: 600; }
 .sambung-result-ar {
   font-family: var(--font-ar);
-  font-size: 18px;
+  font-size: 21px;
   direction: rtl; text-align: right;
-  line-height: 1.8;
+  line-height: 2.1;
   padding: 8px 12px; border-radius: 8px;
   background: var(--surface2);
   color: var(--muted2);
@@ -1620,9 +1625,10 @@ a:focus:not(:focus-visible) {
    These states are only meaningful in Mode Murojaah (uji) where the app
    tracks reading position and recitation progress.
    In Mode Baca, the user is just reading — no active position tracking needed. */
+.hafalan-mushaf:not(.mode-uji) { background: #fff; }
 .hafalan-mushaf:not(.mode-uji) .w.cursor,
 .hafalan-mushaf:not(.mode-uji) .w.retry-cursor {
-  color: var(--text) !important;
+  color: var(--text-ar) !important;
   background: transparent !important;
   box-shadow: none !important;
   font-weight: inherit !important;
@@ -1634,7 +1640,7 @@ a:focus:not(:focus-visible) {
 .hafalan-mushaf:not(.mode-uji) .w.correct,
 .hafalan-mushaf:not(.mode-uji) .w.unsure,
 .hafalan-mushaf:not(.mode-uji) .w.wrong {
-  color: var(--text) !important;
+  color: var(--text-ar) !important;
   background: transparent !important;
   text-decoration: none !important;
   border-radius: 0 !important;
