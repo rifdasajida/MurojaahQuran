@@ -1076,7 +1076,7 @@ async function toggleRecording() {
   }
 }
 
-// Tampilkan mikrofon yang dipakai, dan beri tahu kalau tidak ada suara yang masuk
+// Beri tahu kalau tidak ada suara yang masuk saat merekam
 // (misalnya browser memilih mikrofon virtual atau mikrofonnya di-mute).
 const MIC_SILENT_PEAK = 0.004;   // jauh di bawah suara orang berbicara pelan
 const MIC_WARN_AFTER_MS = 3000;
@@ -1088,7 +1088,7 @@ function watchMic(stream, noteId) {
     if (measuredMs >= MIC_WARN_AFTER_MS && isSilent()) {
       setMicNote(noteId, `Belum ada suara yang masuk${name ? ` dari ${name}` : ''}. Coba cek mikrofon yang dipilih di browser.`, true);
     } else {
-      setMicNote(noteId, name && `Mikrofon: ${name}`);
+      setMicNote(noteId, '');
     }
   };
   render();
