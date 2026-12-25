@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Murajaah — Hafalan Al-Quran</title>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/styles.css?v=37">
+<link rel="stylesheet" href="./css/styles.css?v=38">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DGTDD0RQ9K"></script>
@@ -189,6 +189,7 @@
           </button>
           <div class="rec-btn-label" id="rec-btn-label">Tap untuk mulai rekam</div>
           <div class="rec-timer" id="rec-timer" style="display:none">00:00</div>
+          <div class="mic-note" id="rec-mic-note" aria-live="polite"></div>
         </div>
 
         <!-- Audio playback -->
@@ -578,6 +579,7 @@
           </button>
           <div style="font-size:13px;font-weight:700;color:var(--muted)" id="hk-rec-label">Tap untuk rekam</div>
           <div style="font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--text);margin-top:4px;display:none" id="hk-rec-timer">00:00</div>
+          <div class="mic-note" id="hk-rec-mic-note" aria-live="polite"></div>
         </div>
 
         <!-- Playback (after recording) -->
@@ -734,6 +736,6 @@
   <span>© 2026 Murajaah</span>
 </footer>
 
-<script src="./js/app.js?v=38"></script>
+<script src="./js/app.js?v=39"></script>
 </body>
 </html>

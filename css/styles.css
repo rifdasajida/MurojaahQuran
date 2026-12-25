@@ -617,6 +617,9 @@ body {
 }
 .rec-btn-label { font-size: 13px; font-weight: 700; color: var(--muted); }
 .rec-timer { font-family: var(--font-mono); font-size: 20px; font-weight: 700; color: var(--text); margin-top: 4px; }
+.mic-note { font-size: 12px; line-height: 1.5; color: var(--muted2); margin-top: 8px; overflow-wrap: anywhere; }
+.mic-note:empty { display: none; }
+.mic-note.warn { font-weight: 700; color: var(--err); background: var(--err-soft); border-radius: var(--radius-sm); padding: 8px 12px; }
 
 .rec-audio-player {
   background: var(--surface);

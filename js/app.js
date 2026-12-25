@@ -1050,6 +1050,7 @@ let audioChunks = [];
 let recordingInterval = null;
 let recordingSeconds = 0;
 let audioBlob = null;
+let audioIsSilent = false;
 let audioObjectURL = null;
 let playbackAudio = null;
 let isRecording = false;
@@ -1075,6 +1076,67 @@ async function toggleRecording() {
   }
 }
 
+// Tampilkan mikrofon yang dipakai, dan beri tahu kalau tidak ada suara yang masuk
+// (misalnya browser memilih mikrofon virtual atau mikrofonnya di-mute).
+const MIC_SILENT_PEAK = 0.004;   // jauh di bawah suara orang berbicara pelan
+const MIC_WARN_AFTER_MS = 3000;
+function watchMic(stream, noteId) {
+  const name = stream.getAudioTracks()[0]?.label || '';
+  let ctx = null, timer = null, peak = 0, measuredMs = 0, last = 0;
+  const isSilent = () => peak < MIC_SILENT_PEAK;
+  const render = () => {
+    if (measuredMs >= MIC_WARN_AFTER_MS && isSilent()) {
+      setMicNote(noteId, `Belum ada suara yang masuk${name ? ` dari ${name}` : ''}. Coba cek mikrofon yang dipilih di browser.`, true);
+    } else {
+      setMicNote(noteId, name && `Mikrofon: ${name}`);
+    }
+  };
+  render();
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    timer = setInterval(() => {
+      // Selama context belum jalan, isinya nol semua. Jangan dihitung sebagai hening.
+      const elapsed = (ctx.currentTime - last) * 1000;
+      if (ctx.state !== 'running' || elapsed <= 0) return;
+      last = ctx.currentTime;
+      measuredMs += elapsed;
+      analyser.getFloatTimeDomainData(samples);
+      for (const v of samples) peak = Math.max(peak, Math.abs(v));
+      render();
+    }, 150);
+  } catch (e) {
+    console.warn('Level mikrofon tidak bisa dibaca:', e);
+  }
+  // Return true kalau seluruh rekaman hening
+  return function stop() {
+    clearInterval(timer);
+    if (ctx) ctx.close().catch(() => {});
+    const silent = measuredMs >= 500 && isSilent();
+    setMicNote(noteId, silent ? `Rekaman ini hening${name ? ` (mikrofon: ${name})` : ''}. Cek mikrofonnya, lalu rekam ulang.` : '', silent);
+    return silent;
+  };
+}
+
+function setMicNote(noteId, text, warn = false) {
+  const el = document.getElementById(noteId);
+  if (!el) return;
+  if (el.textContent !== (text || '')) el.textContent = text || '';
+  el.classList.toggle('warn', warn);
+}
+
+function confirmSilentSave() {
+  return showConfirm({
+    title: 'Rekaman ini hening',
+    message: 'Tidak ada suara yang terekam. Tetap simpan?',
+    confirmText: 'Tetap simpan'
+  });
+}
+
 async function startRecording() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1085,10 +1147,13 @@ async function startRecording() {
       audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
       if (audioObjectURL) URL.revokeObjectURL(audioObjectURL);
       audioObjectURL = URL.createObjectURL(audioBlob);
+      playbackAudio = null; // jangan putar rekaman sebelumnya
+      audioIsSilent = stopMicWatch();
       onRecordingDone();
       stream.getTracks().forEach(t => t.stop());
     };
     mediaRecorder.start();
+    const stopMicWatch = watchMic(stream, 'rec-mic-note');
     isRecording = true;
     recordingSeconds = 0;
 
@@ -1155,6 +1220,7 @@ function togglePlayback() {
 
 async function simpanSetoran() {
   if (!audioBlob) { showToast('❌ Rekam audio dulu'); return; }
+  if (audioIsSilent && !(await confirmSilentSave())) return;
   const surahSel = document.getElementById('setoran-surah-sel');
   const surahNum = parseInt(surahSel.value);
   const surahName = surahSel.options[surahSel.selectedIndex].text;
@@ -1201,6 +1267,8 @@ async function simpanSetoran() {
 }
 
 function resetRecording() {
+  setMicNote('rec-mic-note', '');
+  audioIsSilent = false;
   audioBlob = null; audioChunks = []; recordingSeconds = 0;
   if (audioObjectURL) { URL.revokeObjectURL(audioObjectURL); audioObjectURL = null; }
   if (playbackAudio) { playbackAudio.pause(); playbackAudio = null; }
@@ -3728,7 +3796,7 @@ let hkRecState = {
   surahNum: 0, from: 1, to: 5,
   recorder: null, chunks: [], blob: null, objectUrl: null,
   isRecording: false, seconds: 0, interval: null,
-  playback: null
+  playback: null, silent: false
 };
 
 function openHkRecModal(surahNum) {
@@ -3757,6 +3825,8 @@ function openHkRecModal(surahNum) {
   document.getElementById('hk-rec-modal-title').textContent = `Setor Hafalan · ${name}`;
   document.getElementById('hk-rec-range-label').textContent = `Ayat ${suggestFrom} – ${suggestTo}`;
   document.getElementById('hk-rec-label').textContent = 'Tap untuk rekam';
+  hkRecState.silent = false;
+  setMicNote('hk-rec-mic-note', '');
   document.getElementById('hk-rec-timer').style.display = 'none';
   document.getElementById('hk-rec-player').classList.remove('show');
   document.getElementById('hk-rec-save-btn').style.display = 'none';
@@ -3833,10 +3903,13 @@ async function startHkRec() {
       hkRecState.blob = new Blob(hkRecState.chunks, { type: 'audio/webm' });
       if (hkRecState.objectUrl) URL.revokeObjectURL(hkRecState.objectUrl);
       hkRecState.objectUrl = URL.createObjectURL(hkRecState.blob);
+      hkRecState.playback = null; // jangan putar rekaman sebelumnya
+      hkRecState.silent = stopMicWatch();
       onHkRecDone();
       stream.getTracks().forEach(t => t.stop());
     };
     hkRecState.recorder.start();
+    const stopMicWatch = watchMic(stream, 'hk-rec-mic-note');
     hkRecState.isRecording = true;
     hkRecState.seconds = 0;
 
@@ -3943,6 +4016,7 @@ function toggleHkPlayback() {
 
 async function saveHkRecording() {
   if (!hkRecState.blob) { showToast('❌ Rekam audio dulu'); return; }
+  if (hkRecState.silent && !(await confirmSilentSave())) return;
   const from = parseInt(document.getElementById('hk-rec-from').value) || hkRecState.from;
   const to = parseInt(document.getElementById('hk-rec-to').value) || hkRecState.to;
   const surahNum = hkRecState.surahNum;
