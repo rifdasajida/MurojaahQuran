@@ -1975,14 +1975,19 @@ function renderMushaf(surah){
     ayah.words.forEach((word,wordIdx)=>{
       const w=document.createElement('span');
       w.className='w idle';
-      w.textContent=word+' ';
+      w.textContent=word.replace(/ /g,'\u00A0')+' '; // tanda waqaf tidak boleh pindah baris dari katanya
       w.dataset.wordIndex=allWords.length;
       const norm=normalizeArabic(word);
       const normStrict=normalizeArabicStrict(word);
       allWords.push({el:w,norm,normStrict,ref:word,original:word,ayahIndex:ayahIdx,wordIndexInAyah:wordIdx,ayahN:ayah.n});
-      row.appendChild(w);
+      // Nomor ayat selalu sebaris dengan kata terakhir
+      if(wordIdx===ayah.words.length-1){
+        const end=document.createElement('span');
+        end.className='ayah-end';
+        end.append(w,num);
+        row.appendChild(end);
+      } else row.appendChild(w);
     });
-    row.appendChild(num);
     body.appendChild(row);
     allAyahs.push(row);
   });
