@@ -1227,6 +1227,11 @@ body.page-hafalan-active #app {
 .sambung-result-ar.correct { color: #1A6640; background: #D6F0E0; border: 1px solid rgba(45,155,111,0.3); }
 .sambung-result-ar.wrong   { color: #8B1A1A; background: #FDDEDE; border: 1px solid rgba(217,79,79,0.3); }
 
+.sambung-result-ar.near    { color: #1A6640; background: #FFF8E6; border: 1px solid rgba(224,160,42,0.4); }
+.sambung-word.unsure  { color: #8A5A00; background: rgba(240,180,40,0.25); text-decoration: underline dotted rgba(176,120,0,0.7); border-radius: 4px; }
+.sambung-word.wrong,
+.sambung-word.missing { color: #B03030; background: rgba(217,79,79,0.14); text-decoration: underline wavy rgba(217,79,79,0.5); border-radius: 4px; }
+
 .sambung-controls {
   background: var(--surface); border-radius: 16px;
   border: 1px solid var(--border); padding: 16px;
