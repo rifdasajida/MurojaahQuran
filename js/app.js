@@ -362,6 +362,12 @@ function showConfirm(opts = {}) {
 // ════════════════════════════════════════════════════════════
 //  SUPABASE AUTH
 // ════════════════════════════════════════════════════════════
+// Hapus data milik user dari perangkat ini (logout / ganti akun)
+function clearLocalUserData() {
+  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_logged_in_marker']
+    .forEach(k => localStorage.removeItem(k));
+}
+
 function initSupabase() {
   const configured = !SUPABASE_ANON_KEY.includes('YOUR_FULL') && !SUPABASE_URL.includes('YOUR_PROJECT');
   if (!configured) {
@@ -400,16 +406,15 @@ function initSupabase() {
 
     // Only reload if auth state actually changed (different user or login/logout transition)
     if (event === 'SIGNED_IN' && session) {
-      // Skip if same user already loaded in this tab (e.g. broadcast from another tab)
-      if (_prevAuthUid === newUid) {
+      // Skip if same user already loaded in this tab. Supabase juga mengirim SIGNED_IN
+      // setiap kali tab dibuka lagi, jadi bandingkan dengan user yang sedang aktif.
+      if (_prevAuthUid === newUid || currentUser?.id === newUid) {
         currentUser = session.user;
         return;
       }
       // Real new login — clear guest data and reload
       sessionStorage.setItem('murajaah_auth_uid', newUid || '');
-      localStorage.removeItem('murajaah_hafalanku');
-      localStorage.removeItem('murajaah_activity_dates');
-      localStorage.removeItem('murajaah_setoran');
+      if (localStorage.getItem('murajaah_logged_in_marker') !== newUid) clearLocalUserData();
       window.location.reload();
       return;
     } else if (event === 'TOKEN_REFRESHED' && session) {
@@ -418,10 +423,7 @@ function initSupabase() {
     } else if (event === 'SIGNED_OUT') {
       // Always clear local data on SIGNED_OUT, even if this tab thinks it was already logged out.
       sessionStorage.setItem('murajaah_auth_uid', '');
-      localStorage.removeItem('murajaah_hafalanku');
-      localStorage.removeItem('murajaah_activity_dates');
-      localStorage.removeItem('murajaah_setoran');
-      localStorage.removeItem('murajaah_logged_in_marker');
+      clearLocalUserData();
       if (_prevAuthUid) {
         window.location.reload();
       }
@@ -429,11 +431,11 @@ function initSupabase() {
     }
   });
 
-  sbClient.auth.getSession().then(({ data: { session } }) => {
+  sbClient.auth.getSession().then(({ data: { session }, error }) => {
     if (session) {
       currentUser = session.user;
       onLoggedIn(currentUser);
-    } else {
+    } else if (!error) { // error = gagal cek sesi (mis. offline), jangan hapus data
       // No active session on initial load — check if localStorage has stale data
       // from a previously logged-in user. We use a marker key 'murajaah_logged_in_marker'
       // that's set when user logs in and only cleared on explicit logout.
@@ -441,10 +443,7 @@ function initSupabase() {
       // → purge stale data to prevent leakage to next user of this browser.
       try {
         if (localStorage.getItem('murajaah_logged_in_marker')) {
-          localStorage.removeItem('murajaah_hafalanku');
-          localStorage.removeItem('murajaah_activity_dates');
-          localStorage.removeItem('murajaah_setoran');
-          localStorage.removeItem('murajaah_logged_in_marker');
+          clearLocalUserData();
         }
       } catch(e) {}
     }
@@ -459,7 +458,7 @@ async function doGoogleLogin() {
   btn.innerHTML = '<div class="auth-spinner"></div> Menghubungkan...';
   const { error } = await sbClient.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: 'https://smartmurojaahquran.vercel.app' }
+    options: { redirectTo: window.location.origin }
   });
   if (error) {
     document.getElementById('auth-err').textContent = error.message;
@@ -473,10 +472,7 @@ async function doLogout() {
   toggleUserDropdown(false);
   // Clear local data BEFORE signOut so SIGNED_OUT event handler can't race
   try {
-    localStorage.removeItem('murajaah_hafalanku');
-    localStorage.removeItem('murajaah_activity_dates');
-    localStorage.removeItem('murajaah_setoran');
-    localStorage.removeItem('murajaah_logged_in_marker');
+    clearLocalUserData();
     sessionStorage.setItem('murajaah_auth_uid', '');
   } catch(e) {}
   if (sbClient) {
@@ -490,6 +486,14 @@ async function doLogout() {
 
 async function onLoggedIn(user) {
   closeAuthModal();
+  // Data di perangkat ini milik akun ini? Kalau bukan (data tamu), jangan digabung ke akun
+  // yang sudah punya riwayat; simpan dulu untuk akun yang masih kosong.
+  let guestDates = [];
+  if (localStorage.getItem('murajaah_logged_in_marker') !== user.id) {
+    guestDates = getActivityDates();
+    localStorage.removeItem('murajaah_activity_dates');
+    localStorage.removeItem('murajaah_hafalanku_dirty');
+  }
   // Set marker so we can detect stale data on next browser open if user closes tab without logout
   try { localStorage.setItem('murajaah_logged_in_marker', user.id || '1'); } catch(e) {}
   const name = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || '?';
@@ -500,28 +504,20 @@ async function onLoggedIn(user) {
   document.getElementById('topbar-login-btn').style.display = 'none';
   document.getElementById('greeting-name').textContent = `Assalamualaikum, ${name.split(' ')[0]} 👋`;
 
-  // Load hafalan data from cloud
-  const loaded = await loadHafalankuFromCloud();
-  if (loaded) {
+  // Gagal memuat TIDAK sama dengan "belum punya data": jangan kirim apa pun ke cloud.
+  const hafalan = await loadHafalankuFromCloud();
+  if (hafalan.ok) {
     renderHafalankuList();
     renderHafalankuBeranda();
-  } else {
-    // No cloud data — sync current local data to cloud for first time
-    const localData = getHafalankuData();
-    if (localData.length > 0) {
-      syncHafalankuToCloud(localData);
-    }
+    if (hafalan.needsUpload) syncHafalankuToCloud();
   }
 
-  // Load activity dates from cloud
-  const actLoaded = await loadActivityFromCloud();
-  if (!actLoaded) {
-    // No cloud activity — sync local activity to cloud
-    const localAct = getActivityDates();
-    if (localAct.length > 0) {
-      syncActivityToCloud(localAct);
-    }
+  const activity = await loadActivityFromCloud();
+  if (activity.ok) {
+    if (!activity.hasData && guestDates.length) saveActivityDates([...getActivityDates(), ...guestDates]);
+    if (getActivityDates().length > activity.cloudCount) syncActivityToCloud();
   }
+  if (!hafalan.ok || !activity.ok) showToast('⚠️ Data belum bisa dimuat dari cloud. Cek koneksi kamu');
 
   // Update login banner visibility
   const banner = document.getElementById('hk-login-banner');
@@ -698,55 +694,81 @@ function getActivityDates() {
   return JSON.parse(localStorage.getItem('murajaah_activity_dates') || '[]');
 }
 function trackDailyActivity(type) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateStr();
   let dates = getActivityDates();
   if (!dates.includes(today)) {
     dates.push(today);
     dates.sort();
     localStorage.setItem('murajaah_activity_dates', JSON.stringify(dates));
-    syncActivityToCloud(dates);
+    syncActivityToCloud();
     if (currentPage === 'beranda') refreshBeranda();
   }
 }
 
+function saveActivityDates(dates) {
+  localStorage.setItem('murajaah_activity_dates', JSON.stringify([...new Set(dates)].sort()));
+}
+
+// Kolom cloud bisa berisi string JSON atau JSON langsung
+function parseCloudJson(value) {
+  return typeof value === 'string' ? JSON.parse(value) : value;
+}
+
 let _activitySyncTimeout = null;
-async function syncActivityToCloud(dates) {
+function syncActivityToCloud() {
   if (!sbClient || !currentUser) return;
   clearTimeout(_activitySyncTimeout);
   _activitySyncTimeout = setTimeout(async () => {
-    try {
-      await sbClient.from('hafalanku').upsert({
-        user_id: currentUser.id,
-        activity_dates: JSON.stringify(dates),
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'user_id' });
-    } catch (e) {
-      console.warn('Activity sync failed:', e);
+    // Selalu gabungkan dengan isi cloud dulu, supaya riwayat lama tidak pernah tertimpa.
+    // Kalau gagal dimuat, tanggalnya tetap ada di perangkat dan dicoba lagi nanti.
+    const userId = currentUser?.id;
+    const cloud = await loadActivityFromCloud();
+    if (!cloud.ok || currentUser?.id !== userId) return;
+    const dates = getActivityDates();
+    if (dates.length > cloud.cloudCount) {
+      try {
+        const { error } = await sbClient.from('hafalanku').upsert({
+          user_id: userId,
+          activity_dates: JSON.stringify(dates),
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+        if (error) throw error;
+      } catch (e) {
+        console.warn('Activity sync failed:', e);
+      }
     }
+    if (currentPage === 'beranda') refreshBeranda();
   }, 1000);
 }
 
+// Gabungkan riwayat cloud ke perangkat.
+// ok: false = gagal memuat (bukan berarti cloud kosong).
 async function loadActivityFromCloud() {
-  if (!sbClient || !currentUser) return false;
+  const failed = { ok: false, hasData: false, cloudCount: 0 };
+  if (!sbClient || !currentUser) return failed;
+  const userId = currentUser.id;
   try {
     const { data, error } = await sbClient.from('hafalanku')
       .select('activity_dates')
-      .eq('user_id', currentUser.id)
-      .single();
-    if (error || !data) return false;
-    if (data.activity_dates) {
-      const cloudDates = JSON.parse(data.activity_dates);
-      if (Array.isArray(cloudDates) && cloudDates.length > 0) {
-        localStorage.setItem('murajaah_activity_dates', JSON.stringify(cloudDates));
-        return true;
-      }
-    }
-    return false;
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (currentUser?.id !== userId) return failed;
+    const cloudDates = [...new Set(parseCloudJson(data?.activity_dates ?? null) || [])];
+    if (cloudDates.length) saveActivityDates([...getActivityDates(), ...cloudDates]);
+    return { ok: true, hasData: cloudDates.length > 0, cloudCount: cloudDates.length };
   } catch (e) {
     console.warn('Activity cloud load failed:', e);
-    return false;
+    return failed;
   }
 }
+
+// Koneksi kembali: kirim perubahan yang tertunda
+window.addEventListener('online', () => {
+  syncActivityToCloud();
+  if (localStorage.getItem('murajaah_hafalanku_dirty')) syncHafalankuToCloud();
+});
+
 function calcActivityStreak() {
   const dates = getActivityDates().sort().reverse();
   const total = dates.length;
@@ -794,7 +816,7 @@ function updateStreakUI(streak, total) {
 
 function checkPsychTrigger(list) {
   const banner = document.getElementById('psych-banner');
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateStr();
   const hasToday = list.includes ? list.includes(today) : list.some(s => s.date === today);
   if (hasToday) { banner.classList.add('hidden'); return; }
   
@@ -1138,33 +1160,22 @@ async function simpanSetoran() {
   const surahName = surahSel.options[surahSel.selectedIndex].text;
   const dari = parseInt(document.getElementById('setoran-ayat-dari').value);
   const ke = parseInt(document.getElementById('setoran-ayat-ke').value);
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateStr();
 
   const btn = document.getElementById('btn-simpan-setoran');
   btn.disabled = true;
   btn.innerHTML = '<div class="auth-spinner" style="border-color:rgba(255,255,255,0.3);border-top-color:#fff"></div> Menyimpan...';
 
-  let audioUrl = null;
-
   if (sbClient && currentUser) {
     try {
-      const fileName = `${currentUser.id}/${Date.now()}.webm`;
-      const { data: uploadData, error: uploadErr } = await sbClient.storage.from('setoran-audio').upload(fileName, audioBlob, { contentType: 'audio/webm' });
-      if (!uploadErr) {
-        const { data: urlData } = sbClient.storage.from('setoran-audio').getPublicUrl(fileName);
-        audioUrl = urlData?.publicUrl;
-      }
-
-      await sbClient.from('setoran').insert({
-        user_id: currentUser.id,
+      await saveSetoranToCloud({
         surah_num: surahNum,
         surah_name: surahName,
         ayat_dari: dari,
         ayat_ke: ke,
-        audio_url: audioUrl,
         duration: recordingSeconds,
         date: today
-      });
+      }, audioBlob);
 
       showToast('✅ Setoran berhasil disimpan!');
       resetRecording();
@@ -1172,7 +1183,7 @@ async function simpanSetoran() {
       refreshBeranda();
     } catch(e) {
       console.error('simpanSetoran:', e);
-      showToast('❌ Gagal menyimpan, coba lagi');
+      showToast('❌ Gagal menyimpan. Rekaman masih ada, coba lagi');
     }
   } else {
     // Simpan lokal jika belum login
@@ -1202,6 +1213,93 @@ function resetRecording() {
   document.getElementById('rec-area').classList.remove('recording', 'has-audio');
   document.getElementById('rec-audio-player').classList.remove('show');
   document.getElementById('btn-simpan-setoran').style.display = 'none';
+}
+
+// Tanggal hari ini (YYYY-MM-DD) menurut zona waktu perangkat.
+// Jangan pakai toISOString(): itu UTC, jadi sebelum jam 7 pagi WIB masih "kemarin".
+function localDateStr(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// ── Rekaman di Supabase Storage ──
+const AUDIO_BUCKET = 'setoran-audio';
+
+// Supabase tidak melempar exception saat gagal, jadi error harus dicek manual.
+async function uploadSetoranAudio(fileName, blob) {
+  const { error } = await sbClient.storage.from(AUDIO_BUCKET).upload(fileName, blob, { contentType: 'audio/webm' });
+  if (error) throw error;
+  return sbClient.storage.from(AUDIO_BUCKET).getPublicUrl(fileName).data.publicUrl;
+}
+
+// Upload rekaman lalu simpan barisnya. Melempar error kalau salah satunya gagal.
+async function saveSetoranToCloud(row, blob) {
+  const audioUrl = await uploadSetoranAudio(`${currentUser.id}/${Date.now()}.webm`, blob);
+  const { error } = await sbClient.from('setoran').insert({ ...row, user_id: currentUser.id, audio_url: audioUrl });
+  if (error) {
+    await deleteAudioFiles([audioUrl]); // jangan tinggalkan file tanpa pemilik
+    throw error;
+  }
+}
+
+// Path file di bucket dari URL tersimpan, atau null kalau bukan rekaman milik user ini.
+function ownAudioPath(url) {
+  const marker = `/${AUDIO_BUCKET}/`;
+  if (!currentUser || typeof url !== 'string' || !url.includes(marker)) return null;
+  const path = decodeURIComponent(url.split(marker)[1].split('?')[0]);
+  return path.startsWith(`${currentUser.id}/`) ? path : null;
+}
+
+// Pasang link sementara ke pemutar <audio data-rec-url="...">.
+// URL yang tersimpan di data cuma penanda lokasi file; bucket-nya boleh privat.
+const AUDIO_LINK_SECONDS = 3600;
+async function signRecordingPlayers(players) {
+  const own = [];
+  players.forEach(el => {
+    const path = ownAudioPath(el.dataset.recUrl);
+    if (sbClient && path) own.push({ el, path });
+    else el.src = el.dataset.recUrl; // rekaman lokal (blob:) atau belum login
+    el.onerror = () => retryRecordingPlayer(el);
+  });
+  if (!own.length) return;
+  let links = [];
+  try {
+    const { data, error } = await sbClient.storage.from(AUDIO_BUCKET)
+      .createSignedUrls(own.map(o => o.path), AUDIO_LINK_SECONDS);
+    if (error) throw error;
+    links = data || [];
+  } catch (e) {
+    console.warn('Link rekaman gagal dibuat:', e);
+  }
+  own.forEach(({ el, path }) => {
+    const link = links.find(l => l.path === path);
+    el.src = link?.signedUrl || el.dataset.recUrl;
+  });
+}
+
+// Link bisa kedaluwarsa kalau halaman dibiarkan terbuka: minta link baru lalu putar lagi.
+async function retryRecordingPlayer(el) {
+  const now = Date.now();
+  if (!ownAudioPath(el.dataset.recUrl) || now - Number(el.dataset.retriedAt || 0) < 10000) return;
+  el.dataset.retriedAt = now;
+  await signRecordingPlayers([el]);
+  el.play().catch(() => {});
+}
+
+// Hapus file rekaman milik user ini. Return false kalau ada yang tidak terhapus.
+async function deleteAudioFiles(urls) {
+  if (!sbClient || !currentUser) return true;
+  const paths = urls.map(ownAudioPath).filter(Boolean);
+  if (!paths.length) return true;
+  try {
+    const { data, error } = await sbClient.storage.from(AUDIO_BUCKET).remove(paths);
+    if (error) throw error;
+    // Tanpa izin DELETE, Storage membalas sukses dengan daftar kosong
+    if ((data || []).length < paths.length) throw new Error('Sebagian file tidak terhapus (cek policy DELETE di Storage)');
+    return true;
+  } catch (e) {
+    console.warn('Hapus rekaman gagal:', e);
+    return false;
+  }
 }
 
 // HTML escape helper — prevents XSS when injecting data into innerHTML
@@ -1300,11 +1398,12 @@ async function openSetoranDetail(id) {
       ${safeAudioUrl ? `
         <div>
           <div class="field-label" style="margin-bottom:8px">Rekaman</div>
-          <audio controls style="width:100%;border-radius:10px" src="${escapeHtml(safeAudioUrl)}"></audio>
+          <audio controls style="width:100%;border-radius:10px" data-rec-url="${escapeHtml(safeAudioUrl)}"></audio>
         </div>
       ` : '<div style="font-size:12px;color:var(--muted2);text-align:center;padding:8px">Rekaman tidak tersedia</div>'}
       <button class="btn-secondary" id="modal-setoran-delete-btn" data-setoran-id="${escapeHtml(setoran.id)}">🗑 Hapus Setoran</button>
     </div>`;
+  signRecordingPlayers(document.querySelectorAll('#modal-setoran-content audio[data-rec-url]'));
   // Attach delete handler via property (safe — no string injection)
   const delBtn = document.getElementById('modal-setoran-delete-btn');
   if (delBtn) delBtn.onclick = () => deleteSetoran(delBtn.dataset.setoranId);
@@ -1342,11 +1441,19 @@ async function deleteSetoran(id) {
     danger: true,
   });
   if (!ok) return;
+  let audioDeleted = true;
   if (sbClient && currentUser) {
     // Defense-in-depth: filter user_id explicitly
-    await sbClient.from('setoran').delete()
+    const { data: deleted, error } = await sbClient.from('setoran').delete()
       .eq('id', id)
-      .eq('user_id', currentUser.id);
+      .eq('user_id', currentUser.id)
+      .select('id, audio_url');
+    if (error || !deleted?.length) {
+      console.error('deleteSetoran:', error || 'tidak ada baris yang terhapus');
+      showToast('❌ Gagal menghapus, coba lagi');
+      return;
+    }
+    audioDeleted = await deleteAudioFiles(deleted.map(r => r.audio_url));
   } else {
     const list = JSON.parse(localStorage.getItem('murajaah_setoran') || '[]');
     localStorage.setItem('murajaah_setoran', JSON.stringify(list.filter(s => s.id != id)));
@@ -1354,7 +1461,7 @@ async function deleteSetoran(id) {
   document.getElementById('setoran-modal').classList.remove('open');
   refreshRiwayat();
   refreshBeranda();
-  showToast('Setoran dihapus');
+  showToast(audioDeleted ? 'Setoran dihapus' : '⚠️ Setoran dihapus, tapi file rekamannya belum terhapus');
 }
 
 // ════════════════════════════════════════════════════════════
@@ -3279,38 +3386,29 @@ async function simpanSetoranFromMurojaah() {
   const startAyat = parseInt(document.getElementById('hafalanAyatSel').value) || 1;
   const surah = SURAHS[surahNum];
   const endAyat = surah ? surah.ayahs[surah.ayahs.length - 1].n : startAyat;
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDateStr();
 
   const btn = document.getElementById('btn-simpan-mini');
+  const btnHtml = btn.innerHTML;
   btn.textContent = 'Menyimpan...';
   btn.disabled = true;
 
-  let audioUrl = null;
-
   if (sbClient && currentUser) {
     try {
-      const fileName = `${currentUser.id}/${Date.now()}.webm`;
-      const { data: uploadData, error: uploadErr } = await sbClient.storage.from('setoran-audio').upload(fileName, miniAudioBlob, { contentType: 'audio/webm' });
-      if (!uploadErr) {
-        const { data: urlData } = sbClient.storage.from('setoran-audio').getPublicUrl(fileName);
-        audioUrl = urlData?.publicUrl;
-      }
-      await sbClient.from('setoran').insert({
-        user_id: currentUser.id,
+      await saveSetoranToCloud({
         surah_num: surahNum,
         surah_name: surahName,
         ayat_dari: startAyat,
         ayat_ke: endAyat,
-        audio_url: audioUrl,
         duration: miniRecordingSeconds,
         date: today
-      });
+      }, miniAudioBlob);
       showToast('✅ Setoran berhasil disimpan!');
       resetMiniRecording();
       refreshBeranda();
     } catch (e) {
       console.error('simpanSetoranFromMurojaah:', e);
-      showToast('❌ Gagal menyimpan, coba lagi');
+      showToast('❌ Gagal menyimpan. Rekaman masih ada, coba lagi');
     }
   } else {
     // Local save
@@ -3331,6 +3429,7 @@ async function simpanSetoranFromMurojaah() {
     refreshBeranda();
   }
 
+  btn.innerHTML = btnHtml;
   btn.disabled = false;
 }
 
@@ -3376,7 +3475,7 @@ function getHafalankuData() {
     if (!entry || !entry.surahNum) return false;
     if (!Array.isArray(entry.checkedAyahs)) { entry.checkedAyahs = []; needsSave = true; }
     if (!Array.isArray(entry.recordings)) { entry.recordings = []; needsSave = true; }
-    if (!entry.addedAt) { entry.addedAt = new Date().toISOString().split('T')[0]; needsSave = true; }
+    if (!entry.addedAt) { entry.addedAt = localDateStr(); needsSave = true; }
     return true;
   });
   if (needsSave) localStorage.setItem('murajaah_hafalanku', JSON.stringify(data));
@@ -3384,23 +3483,36 @@ function getHafalankuData() {
 }
 function saveHafalankuData(data) {
   localStorage.setItem('murajaah_hafalanku', JSON.stringify(data));
-  // Auto-sync to cloud if logged in
-  syncHafalankuToCloud(data);
+  // Tandai belum tersinkron sampai cloud mengonfirmasi, lalu sync kalau sudah login
+  localStorage.setItem('murajaah_hafalanku_dirty', String(Date.now()) + Math.random());
+  syncHafalankuToCloud();
 }
 
 // ════════════════════════════════════════════════════════════
 //  HAFALANKU CLOUD SYNC (Supabase)
 // ════════════════════════════════════════════════════════════
 let _hafalankuSyncTimeout = null;
+let _hafalankuLoadedFor = null; // user id yang data cloud-nya sudah berhasil dimuat
 
-async function syncHafalankuToCloud(data) {
+function syncHafalankuToCloud() {
   if (!sbClient || !currentUser) return;
   // Debounce — wait 1s before syncing to avoid rapid writes
   clearTimeout(_hafalankuSyncTimeout);
   _hafalankuSyncTimeout = setTimeout(async () => {
+    const userId = currentUser?.id;
+    if (!userId) return;
     try {
+      // Belum pernah berhasil memuat cloud: muat & gabungkan dulu, jangan menimpa
+      if (_hafalankuLoadedFor !== userId) {
+        const cloud = await loadHafalankuFromCloud();
+        if (!cloud.ok) throw new Error('Data cloud belum bisa dimuat');
+        renderHafalankuList();
+        renderHafalankuBeranda();
+      }
+      if (currentUser?.id !== userId) return;
+      const dirtyMark = localStorage.getItem('murajaah_hafalanku_dirty');
       // Clean data for cloud — remove blob URLs from recordings (not transferable)
-      const cleanData = (data || []).map(entry => ({
+      const cleanData = getHafalankuData().map(entry => ({
         ...entry,
         recordings: (entry.recordings || []).map(r => ({
           ...r,
@@ -3408,44 +3520,67 @@ async function syncHafalankuToCloud(data) {
         }))
       }));
       const { error } = await sbClient.from('hafalanku').upsert({
-        user_id: currentUser.id,
+        user_id: userId,
         data: JSON.stringify(cleanData),
         updated_at: new Date().toISOString()
       }, { onConflict: 'user_id' });
-      if (error) {
-        // Table might not exist yet — silently fail, data is still in localStorage
-        console.warn('Hafalanku sync error:', error.message);
+      if (error) throw error;
+      // Hapus tanda hanya kalau tidak ada perubahan baru selama pengiriman
+      if (localStorage.getItem('murajaah_hafalanku_dirty') === dirtyMark) {
+        localStorage.removeItem('murajaah_hafalanku_dirty');
       }
     } catch (e) {
       console.warn('Hafalanku sync failed:', e);
+      showToast('⚠️ Tersimpan di perangkat ini, belum tersinkron ke cloud');
     }
   }, 1000);
 }
 
+// Gabungkan perubahan lokal yang belum tersinkron dengan data cloud.
+// Kalau bentrok, versi lokal dipakai; tidak ada surah atau rekaman yang dibuang.
+function mergeHafalanku(cloudData, localData) {
+  const recKey = r => r.audioUrl && !r.audioUrl.startsWith('blob:')
+    ? r.audioUrl : [r.from, r.to, r.date, r.duration].join('|');
+  const merged = new Map(cloudData.map(e => [e.surahNum, e]));
+  localData.forEach(local => {
+    const cloud = merged.get(local.surahNum);
+    if (!cloud) { merged.set(local.surahNum, local); return; }
+    const recs = new Map((cloud.recordings || []).map(r => [recKey(r), r]));
+    (local.recordings || []).forEach(r => recs.set(recKey(r), r));
+    merged.set(local.surahNum, {
+      ...cloud, ...local,
+      recordings: [...recs.values()],
+      checkedAyahs: [...new Set([...(cloud.checkedAyahs || []), ...(local.checkedAyahs || [])])].sort((a, b) => a - b)
+    });
+  });
+  return [...merged.values()];
+}
+
+// ok: false = gagal memuat (bukan berarti cloud kosong).
+// needsUpload: ada data lokal yang belum ada di cloud.
 async function loadHafalankuFromCloud() {
-  if (!sbClient || !currentUser) return false;
+  const failed = { ok: false, needsUpload: false };
+  if (!sbClient || !currentUser) return failed;
+  const userId = currentUser.id;
   try {
     const { data, error } = await sbClient.from('hafalanku')
       .select('data')
-      .eq('user_id', currentUser.id)
-      .single();
-    if (error) {
-      // No data found or table doesn't exist
-      console.warn('Hafalanku load error:', error.message);
-      return false;
-    }
-    if (data && data.data) {
-      const cloudData = JSON.parse(data.data);
-      if (Array.isArray(cloudData) && cloudData.length > 0) {
-        // Cloud data fully replaces local — no merge with guest data
-        localStorage.setItem('murajaah_hafalanku', JSON.stringify(cloudData));
-        return true;
-      }
-    }
-    return false;
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (currentUser?.id !== userId) return failed;
+    const cloudData = parseCloudJson(data?.data ?? null) || [];
+    if (!Array.isArray(cloudData)) throw new Error('Format data cloud tidak dikenal');
+    _hafalankuLoadedFor = userId;
+    const dirty = !!localStorage.getItem('murajaah_hafalanku_dirty');
+    if (!cloudData.length) return { ok: true, needsUpload: getHafalankuData().length > 0 || dirty };
+    // Tanpa perubahan tertunda, cloud menggantikan data lokal
+    const next = dirty ? mergeHafalanku(cloudData, getHafalankuData()) : cloudData;
+    localStorage.setItem('murajaah_hafalanku', JSON.stringify(next));
+    return { ok: true, needsUpload: dirty };
   } catch (e) {
     console.warn('Hafalanku cloud load failed:', e);
-    return false;
+    return failed;
   }
 }
 
@@ -3522,7 +3657,7 @@ function doAddHafalanSurah(surahNum) {
     surahNum,
     checkedAyahs: [],
     recordings: [],
-    addedAt: new Date().toISOString().split('T')[0]
+    addedAt: localDateStr()
   });
   saveHafalankuData(data);
   renderHafalankuList();
@@ -3555,11 +3690,13 @@ async function removeHafalanSurah(surahNum) {
   });
   if (!ok) return;
   let data = getHafalankuData();
+  const removed = data.filter(d => d.surahNum === surahNum);
   data = data.filter(d => d.surahNum !== surahNum);
   saveHafalankuData(data);
   renderHafalankuList();
   renderHafalankuBeranda();
-  showToast('Surah dihapus');
+  const audioDeleted = await deleteAudioFiles(removed.flatMap(d => (d.recordings || []).map(r => r.audioUrl)));
+  showToast(audioDeleted ? 'Surah dihapus' : '⚠️ Surah dihapus, tapi file rekamannya belum terhapus');
 }
 
 function toggleHafalankuExpand(surahNum) {
@@ -3818,19 +3955,11 @@ async function saveHkRecording() {
   let audioUrl = hkRecState.objectUrl || null;
   if (sbClient && currentUser && hkRecState.blob) {
     try {
-      const fileName = `${currentUser.id}/hk_${surahNum}_${Date.now()}.webm`;
-      const { data: uploadData, error: uploadErr } = await sbClient.storage
-        .from('setoran-audio')
-        .upload(fileName, hkRecState.blob, { contentType: 'audio/webm' });
-      if (!uploadErr && uploadData) {
-        const { data: urlData } = sbClient.storage.from('setoran-audio').getPublicUrl(fileName);
-        if (urlData?.publicUrl) {
-          audioUrl = urlData.publicUrl;
-        }
-      }
+      audioUrl = await uploadSetoranAudio(`${currentUser.id}/hk_${surahNum}_${Date.now()}.webm`, hkRecState.blob);
     } catch (e) {
-      console.warn('Hafalan audio upload failed:', e);
-      // Fall back to blob URL (won't persist but at least works this session)
+      console.error('saveHkRecording:', e);
+      showToast('❌ Gagal menyimpan. Rekaman masih ada, coba lagi');
+      return;
     }
   }
 
@@ -3845,7 +3974,7 @@ async function saveHkRecording() {
   entry.recordings.push({
     from, to,
     duration: hkRecState.seconds,
-    date: new Date().toISOString().split('T')[0],
+    date: localDateStr(),
     audioUrl: audioUrl
   });
 
@@ -4054,7 +4183,8 @@ async function confirmDeleteSetoran(surahNum, recIdx) {
     const openSurahNum = parseInt(allModal.dataset.surahNum);
     if (openSurahNum === surahNum) renderAllRecordingsList(surahNum);
   }
-  showToast('Setoran dihapus');
+  const audioDeleted = await deleteAudioFiles([rec.audioUrl]);
+  showToast(audioDeleted ? 'Setoran dihapus' : '⚠️ Setoran dihapus, tapi file rekamannya belum terhapus');
 }
 
 // ── "Lihat Semua" modal showing all recordings ──
@@ -4103,9 +4233,10 @@ function renderAllRecordingsList(surahNum) {
             </button>
           </div>
         </div>
-        ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" src="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
+        ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" data-rec-url="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
       </div>`;
   }).reverse().join(''); // newest first
+  signRecordingPlayers(listEl.querySelectorAll('audio[data-rec-url]'));
 }
 
 function closeAllRecordingsModal(e) {
@@ -4191,7 +4322,7 @@ function renderHafalankuList() {
                 </button>
               </div>
             </div>
-            ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" src="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
+            ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" data-rec-url="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
           </div>`;
         }).join('')}
       </div>`;
@@ -4227,6 +4358,7 @@ function renderHafalankuList() {
         </div>
       </div>`;
   }).join('');
+  signRecordingPlayers(container.querySelectorAll('audio[data-rec-url]'));
 }
 
 function createHafalankuEmpty() {
