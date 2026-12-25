@@ -1768,6 +1768,176 @@ function wordSim(spokenRaw,refNorm){
   return Math.max(...spokenCandidates(spokenRaw).map(c=>simNorm(c,refNorm)));
 }
 
+// ACUAN EJAAN
+// ════════════════════════════════════════════════════════════
+//  PENILAIAN BACAAN
+//  Teks acuan memakai ejaan mushaf (الكتب), sedangkan pengenal suara menulis
+//  ejaan biasa (الكتاب). Keduanya disamakan dulu, baru dibandingkan.
+// ════════════════════════════════════════════════════════════
+const SIM_OK = 0.80;      // yakin benar
+const SIM_UNSURE = 0.50;  // di antara ini dan SIM_OK: kurang yakin, bukan salah
+const WEAK_LETTERS = 'اوي';
+// Huruf yang sering tertukar oleh pengenal suara
+const CLOSE_LETTERS = ['ثسص','ذزظضد','تطد','هح','قك','عا','غخ'];
+// Huruf pembuka surah dibaca per nama huruf
+const MUQATTAAT = {
+  2:'الم',3:'الم',7:'المص',10:'الر',11:'الر',12:'الر',13:'المر',14:'الر',15:'الر',19:'كهيعص',20:'طه',
+  26:'طسم',27:'طس',28:'طسم',29:'الم',30:'الم',31:'الم',32:'الم',36:'يس',38:'ص',40:'حم',41:'حم',42:'حم',
+  43:'حم',44:'حم',45:'حم',46:'حم',50:'ق',68:'ن'
+};
+const LETTER_SPOKEN = {'ا':'الف','ل':'لام','م':'ميم','ص':'صاد','ر':'را','ك':'كاف','ه':'ها','ي':'يا','ع':'عين','ط':'طا','س':'سين','ح':'حا','ق':'قاف','ن':'نون'};
+
+function canonArabic(text) {
+  return normalizeArabic(text)
+    .replace(/[^\u0621-\u064A]/g,'')
+    .replace(/\u0621/g,'')
+    .replace(/(.)\1+/g,'$1');
+}
+function refForms(word) {
+  const forms = new Set([
+    canonArabic(word),
+    canonArabic(word.replace(/[\u0648\u0649]\u0670/g,'\u0627').replace(/\u0670/g,'\u0627')),
+    canonArabic(word.replace(/\u06E5/g,'\u0648').replace(/[\u06E6\u06E7]/g,'\u064A').replace(/\u0670/g,'\u0627')),
+  ]);
+  forms.delete('');
+  return [...forms];
+}
+function muqattaatForms(surahNum, w) {
+  const letters = (w.ayahN===1 && w.wordIndexInAyah===0) ? MUQATTAAT[surahNum]
+    : (surahNum===42 && w.ayahN===2 && w.wordIndexInAyah===0) ? 'عسق' : null;
+  if (!letters) return null;
+  return [canonArabic([...letters].map(c=>LETTER_SPOKEN[c]||c).join('')), canonArabic(letters)];
+}
+function letterCost(a, b) {
+  if (a===b) return 0;
+  if (WEAK_LETTERS.includes(a) && WEAK_LETTERS.includes(b)) return 0.5;
+  return CLOSE_LETTERS.some(g=>g.includes(a)&&g.includes(b)) ? 0.5 : 1;
+}
+const letterCosts = new Map(), wordSims = new Map();
+function cachedLetterCost(a, b) {
+  const key=a+b; let c=letterCosts.get(key);
+  if (c===undefined) letterCosts.set(key, c=letterCost(a,b));
+  return c;
+}
+function canonSim(a, b) {
+  if (!a||!b) return 0;
+  if (a===b) return 1;
+  const key=a+' '+b; let sim=wordSims.get(key);
+  if (sim===undefined) {
+    if (wordSims.size>50000) wordSims.clear();
+    wordSims.set(key, sim=computeSim(a,b));
+  }
+  return sim;
+}
+// Selisih panjang saja sudah membuat keduanya tidak mungkin cocok
+const tooDifferent = (a, b) => Math.abs(a-b)*0.5 > (1-0.5)*Math.max(a,b);
+function computeSim(a, b) {
+  const gap = c => c==='ا'||c==='و'||c==='ي' ? 0.5 : 1;
+  let prev=[0]; for (let j=1;j<=b.length;j++) prev[j]=prev[j-1]+gap(b[j-1]);
+  for (let i=1;i<=a.length;i++) {
+    const row=[prev[0]+gap(a[i-1])];
+    for (let j=1;j<=b.length;j++) row[j]=Math.min(prev[j]+gap(a[i-1]), row[j-1]+gap(b[j-1]), prev[j-1]+cachedLetterCost(a[i-1],b[j-1]));
+    prev=row;
+  }
+  return Math.max(0, 1-prev[b.length]/Math.max(a.length,b.length));
+}
+function prepareRefWords(words, surahNum) {
+  words.forEach(w=>{
+    const letters = muqattaatForms(surahNum, w);
+    w.forms = letters || refForms(w.ref);
+    w.isLetters = !!letters;
+    w.maxLen = Math.max(0,...w.forms.map(f=>f.length));
+    w.len = Math.min(...w.forms.map(f=>f.length)) || 0;
+  });
+  words.known = new Set(words.flatMap(w=>w.forms));
+}
+// Seberapa mirip ucapan dengan kata acuan. Kata lain yang memang ada di surah ini
+// (misalnya الرحيم di tempat الرحمن) dihitung salah, bukan sekadar mirip.
+function refSim(spoken, w, known) {
+  let sim = Math.max(0, ...w.forms.map(f=>canonSim(spoken,f)));
+  if (sim===1) return 1;
+  if (w.isLetters) return sim>=0.4 ? 1 : sim;
+  const conj = 'فو';
+  if (conj.includes(spoken[0]) && w.forms.some(f=>conj.includes(f[0])&&f[0]!==spoken[0]&&f.slice(1)===spoken.slice(1))) return 0.3;
+  if (spoken.length>=4 && w.len>=3 && known.has(spoken)) return Math.min(sim, SIM_UNSURE-0.05);
+  // Ucapan terpotong di awal/akhir: kurang yakin, bukan salah
+  if (sim<SIM_UNSURE && spoken.length>=3 && w.forms.some(f=>f.startsWith(spoken)||f.endsWith(spoken))) return SIM_UNSURE;
+  return sim;
+}
+function spokenTokens(tokens) {
+  return tokens.flatMap(t=>_digitsToArabic(t).split(/\s+/)).map(canonArabic).filter(Boolean);
+}
+// Cocokkan seluruh ucapan dengan kata-kata acuan sekaligus.
+// starts = posisi awal yang wajar. Hasil: [{type:'match'|'skip', ref, sim}]
+function alignReading(tokens, words, starts) {
+  const from=Math.min(...starts.keys());
+  const to=Math.min(words.length, Math.max(...starts.keys())+tokens.length+8);
+  const n=to-from, m=tokens.length, known=words.known||new Set();
+  const best=Array.from({length:m+1},()=>new Float64Array(n+1).fill(-1e9));
+  const back=Array.from({length:m+1},()=>new Array(n+1).fill(null));
+  for (const [idx,cost] of starts) best[0][idx-from]=-cost;
+  const relax=(i,j,score,step)=>{ if(score>best[i][j]){best[i][j]=score;back[i][j]=step;} };
+  for (let i=0;i<=m;i++) for (let j=0;j<=n;j++) {
+    const cur=best[i][j]; if(cur<-1e8) continue;
+    const w=words[from+j];
+    if (j<n) relax(i,j+1,cur-(w.len<=3?0.55:0.75),{di:0,dj:1});
+    if (i<m) {
+      // Mengulang kata yang baru dibaca itu wajar; kata tambahan lain tidak
+      const repeated=tokens.slice(Math.max(0,i-4),i).includes(tokens[i]);
+      relax(i+1,j,cur-(repeated?0.2:1.25),{di:1,dj:0,extra:!repeated&&tokens[i].length>=4});
+    }
+    if (i<m&&j<n) {
+      const sim=refSim(tokens[i],w,known);
+      relax(i+1,j+1,cur+2*sim-1,{di:1,dj:1,sim});
+      const maxJoin=w.isLetters?5:3;
+      for (let k=2;k<=maxJoin&&i+k<=m;k++) {
+        const joined=tokens.slice(i,i+k).join('');
+        if (joined.length>w.maxLen*1.7+2) break;
+        const s=Math.max(0,...w.forms.map(f=>canonSim(joined,f)));
+        if (s>=(w.isLetters?0.5:SIM_OK)) relax(i+k,j+1,cur+2*s-1.1,{di:k,dj:1,sim:w.isLetters?1:s});
+      }
+      if (j+1<n&&!tooDifferent(tokens[i].length,w.len+words[from+j+1].len)) {
+        const s=Math.max(...w.forms.flatMap(f=>words[from+j+1].forms.map(g=>canonSim(tokens[i],f+g))));
+        if (s>=0.92) relax(i+1,j+2,cur+2*(2*s-1)-0.1,{di:1,dj:2,sim:s});
+      }
+    }
+  }
+  let j=0; for (let k=1;k<=n;k++) if (best[m][k]>best[m][j]) j=k;
+  const score=best[m][j], ops=[];
+  let i=m;
+  while (back[i][j]) {
+    const b=back[i][j];
+    if (b.extra&&ops.length&&ops[0].type==='match') ops[0].extra=true;
+    for (let k=1;k<=b.dj;k++) ops.unshift(b.di?{type:'match',ref:from+j-k,sim:b.sim}:{type:'skip',ref:from+j-k});
+    i-=b.di; j-=b.dj;
+  }
+  return {score,ops,end:ops.length?ops[ops.length-1].ref+1:Math.min(from+j,words.length)};
+}
+// Ubah hasil pencocokan jadi status tiap kata: 'ok' | 'unsure' | 'wrong'
+function judgeReading(tokens, words, starts) {
+  const {score,ops,end}=alignReading(tokens,words,starts);
+  const verdicts=ops.map((op,k)=>{
+    if (op.type==='match') return {ref:op.ref,verdict:op.sim>=SIM_OK&&!op.extra?'ok':op.sim>=SIM_UNSURE?'unsure':'wrong'};
+    // Kata pendek sering hilang di pengenal suara; begitu juga satu kata pertama
+    // setelah mikrofon menyala lagi. Selain itu, berarti terlewat.
+    const alone=ops[k-1]?.type!=='skip'&&ops[k+1]?.type!=='skip';
+    const forgiven=alone&&(words[op.ref].len<=3||k===0);
+    return {ref:op.ref,verdict:forgiven?'unsure':'wrong'};
+  });
+  return {score,verdicts,end};
+}
+// Ta'awudz dan basmalah sebelum mulai membaca bukan bagian dari ayat
+const TAAWUDZ = ['اعوذ','بالله','من','الشيطان','الرجيم'].map(canonArabic);
+const BASMALAH = ['بسم','الله','الرحمن','الرحيم'].map(canonArabic);
+function stripOpening(tokens, next) {
+  const startsWith=(list,t)=>t.length>=list.length&&list.every((w,i)=>canonSim(t[i],w)>=0.7);
+  if (startsWith(TAAWUDZ,tokens)) tokens=tokens.slice(TAAWUDZ.length);
+  const nextIsBasmalah=next.every((w,i)=>w.forms.some(f=>canonSim(f,BASMALAH[i])>=0.7));
+  if (!nextIsBasmalah&&startsWith(BASMALAH,tokens)) tokens=tokens.slice(BASMALAH.length);
+  return tokens;
+}
+// AKHIR ACUAN EJAAN
+
 function dtwScore(spokenArr,refArr){
   const m=spokenArr.length,n=refArr.length; if(!m||!n)return 0;
   const INF=-1e9;
@@ -1901,6 +2071,8 @@ function renderMushaf(surah){
     body.appendChild(row);
     allAyahs.push(row);
   });
+  prepareRefWords(allWords, surah.num);
+  wrongRepeat={idx:-1,count:0};
   // apply start ayat filter
   const startAyat=parseInt(document.getElementById('hafalanAyatSel')?.value||1);
   const startAyahIdx=surah.ayahs.findIndex(a=>a.n>=startAyat);
@@ -2068,7 +2240,7 @@ function createRec(){
   r.onstart=()=>{
     if(rec!==r)return;
     recRunning=true;
-    if(!srNotHeard)setDot('rec','Mendengarkan...');
+    if(!srNotHeard&&Date.now()-lastVerdictAt>VERDICT_SHOW_MS)setDot('rec','Mendengarkan...');
   };
 
   // Buffer akumulasi final
@@ -2086,11 +2258,12 @@ function createRec(){
       if(res.isFinal){
         if(i<=r._lastFinalIdx)continue;
         r._lastFinalIdx=i;
-        let bestAlt = '';
-        for(let a=0;a<Math.min(res.length,3);a++){
+        const alts=[];
+        for(let a=0;a<res.length;a++){
           const alt=res[a].transcript.trim();
-          if(alt){ bestAlt = alt; break; }
+          if(alt)alts.push(alt);
         }
+        const bestAlt=(newFinal||r._finalBuffer.trim())?alts[0]:pickAlternative(alts);
         if(bestAlt) newFinal += bestAlt + ' ';
       } else {
         if(!newFinal){
@@ -2146,7 +2319,7 @@ function createRec(){
         if(!sessionActive || window._hafaFeedbackTimer || r._finalBuffer) return;
         if(cursor<allWords.length){
           const w=allWords[cursor];
-          if(!['w correct','w wrong','w passed'].includes(w.el.className)){
+          if(!['w correct','w unsure','w wrong','w passed'].includes(w.el.className)){
             w.el.className='w interim';
             w.el.scrollIntoView({behavior:'smooth',block:'center'});
           }
@@ -2214,180 +2387,120 @@ function clearInterimMark(){
 // ════════════════════════════════════════════════════════════
 let _lastProcessCursor = -1;
 let _lastProcessTime = 0;
+let wrongRepeat = {idx:-1, count:0};
+const MAX_SAME_WRONG = 3;
+let lastVerdictAt = 0;           // pesan hasil jangan langsung tertimpa "Mendengarkan..."
+const VERDICT_SHOW_MS = 4000;
 
-function processTokensStream(tokens){
-  if(!tokens.length||cursor>=allWords.length)return;
-
-  // Dedup guard: if same cursor position processed very recently, skip
-  const now = Date.now();
-  if(cursor === _lastProcessCursor && now - _lastProcessTime < _SR_DEDUP_WINDOW){
-    return;
+// Posisi awal yang wajar: dari kursor, atau mengulang beberapa kata sebelumnya.
+// Setelah ada kesalahan, boleh mulai dari mana saja antara awal ayat dan kata yang salah.
+function readingStarts(){
+  const starts=new Map([[cursor,0]]);
+  if(retryMode && retryCursor>=retryAyahStart){
+    for(let i=retryAyahStart;i<=retryCursor;i++)starts.set(i,0);
   }
+  for(let i=cursor-1;i>=Math.max(0,cursor-8);i--)if(!starts.has(i))starts.set(i,0.3+0.03*(cursor-i)); // yang terdekat diutamakan
+  return starts;
+}
+function judgeFromCursor(tokens){
+  const result=judgeReading(tokens,allWords,readingStarts());
+  // Mundur hanya untuk pengulangan yang benar. Kesalahan selalu dinilai dari posisi sekarang.
+  const from=retryMode?retryAyahStart:cursor;
+  if(result.verdicts.some(v=>v.verdict==='wrong'&&v.ref<from)){
+    return judgeReading(tokens,allWords,new Map([[cursor,0]]));
+  }
+  return result;
+}
+// Pengenal suara memberi beberapa tebakan: ambil yang paling cocok dengan posisi sekarang
+function pickAlternative(alts){
+  if(alts.length<2||cursor>=allWords.length)return alts[0]||'';
+  let best=alts[0], bestScore=-Infinity;
+  for(const alt of alts){
+    const tokens=spokenTokens(alt.split(/\s+/));
+    if(!tokens.length)continue;
+    const {score}=judgeFromCursor(tokens);
+    if(score>bestScore+0.01){bestScore=score;best=alt;}
+  }
+  return best;
+}
+
+function processTokensStream(rawTokens){
+  if(!rawTokens.length||cursor>=allWords.length)return;
+
+  // Hasil yang sama kadang dikirim dua kali
+  const now = Date.now();
+  if(cursor === _lastProcessCursor && now - _lastProcessTime < _SR_DEDUP_WINDOW)return;
   _lastProcessCursor = cursor;
   _lastProcessTime = now;
 
-  let si=0;
-
-  // Cari best start offset (SR kadang prepend noise)
-  let bestOffset=0, bestScore=-1;
-  const maxOff = Math.min(4, tokens.length);
-  for(let off=0;off<maxOff;off++){
-    const s=wordSim(tokens[off], allWords[cursor].norm);
-    if(s>bestScore){bestScore=s;bestOffset=off;}
-  }
-  // Always proceed to matcher loop — jalur "Bacaan tidak cocok" dihilangkan biar konsisten.
-  // Matcher loop sendiri yang akan decide: kalau emang misalignment, masuk retry mode (Image 2).
-  // Kalau cuma noise random, token2 di-skip sebagai si++ tanpa ada side effect.
-  si=bestOffset;
-
+  let tokens=spokenTokens(rawTokens);
+  if(allWords[cursor].wordIndexInAyah===0)tokens=stripOpening(tokens,allWords.slice(cursor,cursor+2));
+  if(!tokens.length)return;
   const startCursor=cursor;
   const startAyahIdx=allWords[cursor].ayahIndex;
-  let correctInBatch=0, wrongWords=[];
+  const {verdicts,end}=judgeFromCursor(tokens);
+  lastVerdictAt=now;
+  if(!verdicts.length)return;
 
-  while(si<tokens.length && cursor<allWords.length){
-    // NOTE: We allow the cursor to advance past the original ayah boundary
-    // when the user reads naturally into the next ayah (common during murajaah).
-    // The `startAyahIdx` is still used below to constrain LOOKAHEAD jumps —
-    // we don't want lookahead to scan into a different ayah blindly.
-    const currentAyahIdx = allWords[cursor].ayahIndex;
-
-    const token=tokens[si];
-    const w=allWords[cursor];
-    let sim=wordSim(token, w.norm);
-
-    // Coba ngram: 2 spoken token = 1 ref word
-    if(sim<MATCH_THRESHOLD && si+1<tokens.length){
-      const merged=normalizeArabic(tokens[si])+normalizeArabic(tokens[si+1]);
-      const ngSim=simNorm(merged, w.norm);
-      if(ngSim>=MATCH_THRESHOLD){sim=ngSim; si++;} // consume extra token
-    }
-
-    // Coba reverse ngram: 1 spoken token = 2 ref words (constrain to current ayah)
-    if(sim<MATCH_THRESHOLD && cursor+1<allWords.length && allWords[cursor+1].ayahIndex===currentAyahIdx){
-      const mergedRef = w.norm + allWords[cursor+1].norm;
-      const rngSim = simNorm(normalizeArabic(token), mergedRef);
-      if(rngSim >= MATCH_THRESHOLD){
-        w.el.className='w correct';
-        allWords[cursor+1].el.className='w correct';
-        correctInBatch+=2; cursor+=2; si++;
-        updateProgress();
-        if(cursor<allWords.length) allWords[cursor].el.scrollIntoView({behavior:'smooth',block:'center'});
-        continue;
-      }
-    }
-
-    if(sim>=MATCH_THRESHOLD){
-      w.el.className='w correct';
-      correctInBatch++;
-      cursor++;si++;
-      updateProgress();
-      if(cursor<allWords.length){
-        allWords[cursor].el.scrollIntoView({behavior:'smooth',block:'center'});
-      }
-    } else {
-      // Tidak cocok di cursor — cek apakah token ini ada di kata-kata berikutnya
-      // Lookahead = 3 (cukup untuk handle SR skip 1-2 hard-to-pronounce words,
-      // tapi tidak terlalu jauh sampai user baca ayat lain pun lolos)
-      let foundAhead=false;
-      const LOOKAHEAD=3;
-      for(let look=1;look<=LOOKAHEAD && cursor+look<allWords.length;look++){
-        if(allWords[cursor+look].ayahIndex!==currentAyahIdx) break;
-        const aheadWord = allWords[cursor+look].norm;
-        const aheadSim=wordSim(token, aheadWord);
-        // STRICT: lookahead pakai threshold lebih TINGGI dari normal (bukan lebih rendah)
-        // Kalau user baca ayat lain, kebetulan-cocok dengan kata di lookahead jauh lebih kecil
-        const lookThreshold = MATCH_THRESHOLD + 0.08;
-        // Tapi kalau gap = 1 (cuma skip 1 kata, biasanya kata sulit), tetep lenient
-        const effectiveThreshold = look === 1 ? MATCH_THRESHOLD : lookThreshold;
-        if(aheadSim>=effectiveThreshold){
-          // Verify: gap ≤ 2 supaya gak ngeklaim banyak kata sekaligus benar
-          if(look > 2) break;
-          // Kalibrasi skip detection:
-          //   gap = 1 → 'passed' (netral) — toleran kalau SR drop 1 kata pendek
-          //   gap = 2 → 'wrong' (merah + masuk wrongWords) — user beneran skip,
-          //             karena 2 kata sekaligus jarang terjadi karena SR glitch
-          const skipClass = (look >= 2) ? 'w wrong' : 'w passed';
-          const shouldFlag = (look >= 2);
-          for(let skip=0;skip<look;skip++){
-            allWords[cursor].el.className = skipClass;
-            if (shouldFlag) wrongWords.push(cursor);
-            cursor++;
-          }
-          allWords[cursor].el.className='w correct';
-          correctInBatch++;cursor++;si++;
-          updateProgress();foundAhead=true;
-          if(cursor<allWords.length){
-            allWords[cursor].el.scrollIntoView({behavior:'smooth',block:'center'});
-          }
-          break;
-        }
-      }
-      if(!foundAhead){
-        // Loose-sim fallback HANYA kalau ada minimal 1 correct di batch ini
-        // (artinya user emang lagi baca ayat yg benar, cuma 1 kata mismatch dikit)
-        const looseSim = wordSim(token, w.norm);
-        if(correctInBatch > 0 && looseSim >= MATCH_THRESHOLD - 0.12 && looseSim > 0.35){
-          w.el.className='w correct';
-          correctInBatch++;
-          cursor++;si++;
-          updateProgress();
-          if(cursor<allWords.length){
-            allWords[cursor].el.scrollIntoView({behavior:'smooth',block:'center'});
-          }
-          continue;
-        }
-        // Token gak match apa-apa → noise / misalignment
-        // Track berapa token berturut-turut yg gagal: kalau >= 3, tandai sebagai wrong
-        wrongWords.push(cursor);
-        si++;
-      }
+  let firstWrong=verdicts.find(v=>v.verdict==='wrong');
+  if(firstWrong){
+    // Kata yang sama terus dianggap salah: mungkin pengenal suaranya yang keliru.
+    // Jangan bikin buntu, tandai kurang yakin lalu lanjut.
+    wrongRepeat=wrongRepeat.idx===firstWrong.ref?{idx:firstWrong.ref,count:wrongRepeat.count+1}:{idx:firstWrong.ref,count:1};
+    if(wrongRepeat.count>=MAX_SAME_WRONG){
+      firstWrong.verdict='unsure';
+      wrongRepeat={idx:-1,count:0};
+      firstWrong=verdicts.find(v=>v.verdict==='wrong');
     }
   }
 
-  // Check completion of the ayah we STARTED in. If cursor advanced past it,
-  // the start ayah is complete (all its words are non-idle now).
-  // checkAyahComplete() works by scanning words in that ayah, scope-agnostic of
-  // where cursor sits now — so this gives correct result even when user reads
-  // continuously into the next ayah.
-  const ayahComplete=checkAyahComplete(startAyahIdx);
+  let unsure=0;
+  for(const v of verdicts){
+    if(firstWrong&&v.ref>=firstWrong.ref)break;
+    const el=allWords[v.ref].el;
+    if(v.verdict==='ok')el.className='w correct';
+    else if(el.className!=='w correct'||v.ref>=startCursor){el.className='w unsure';unsure++;}
+  }
 
-  if(wrongWords.length > 0 && correctInBatch > 0){
+  if(firstWrong){
     playWrongSound();
-    enterRetryMode(wrongWords[0]);
-    setDot('warn','⚠️ Ada kesalahan');
-    // Flush buffer to prevent leftover tokens from causing more errors
+    enterRetryMode(firstWrong.ref);
     if(rec){ rec._finalBuffer=''; }
     clearTimeout(window._hafaFeedbackTimer);
     window._hafaFeedbackTimer=null;
-  } else if(wrongWords.length > 0 && correctInBatch === 0){
-    // All wrong with no correct — masuk retry mode dengan kata pertama yang salah
-    // (jalur "Bacaan tidak sesuai" lama dihapus biar feedback konsisten dengan Image 2)
-    playWrongSound();
-    enterRetryMode(wrongWords[0]);
-    setDot('warn','⚠️ Ada kesalahan');
-    if(rec){ rec._finalBuffer=''; }
-    clearTimeout(window._hafaFeedbackTimer);
-    window._hafaFeedbackTimer=null;
-  } else if(correctInBatch>0){
-    if(ayahComplete){
-      playCorrectSound();
-      exitRetryMode();
-      sessionRunStart=cursor;
-      const newAyah=cursor<allWords.length?allWords[cursor].ayahIndex:currentAyahIndex;
-      if(newAyah!==currentAyahIndex){currentAyahIndex=newAyah;updateCurrentAyahHighlight();}
-      setDot('ok','✓ Ayat selesai — lanjut!');
-      highlightCursor();
-      // CRITICAL: flush SR buffer so leftover tokens from this ayat
-      // don't spill into the next ayat and cause false errors
-      if(rec){ rec._finalBuffer=''; }
-      clearTimeout(window._hafaFeedbackTimer);
-      window._hafaFeedbackTimer=null;
-      window._lastProcessedText=null;
-    } else {
+    return;
+  }
+
+  if(retryMode){
+    // Kata yang salah belum dibaca ulang: tetap di mode ulangi
+    if(end<=retryCursor){
+      cursor=end;
       highlightCursor();
       setDot('ok','✓ Lanjut...');
+      return;
     }
+    for(let i=retryAyahStart;i<verdicts[0].ref;i++){
+      if(!['w correct','w unsure'].includes(allWords[i].el.className))allWords[i].el.className='w correct';
+    }
+    exitRetryMode();
   }
+  cursor=Math.max(cursor,end);
+  updateProgress();
+
+  if(checkAyahComplete(startAyahIdx)){
+    playCorrectSound();
+    sessionRunStart=cursor;
+    const newAyah=cursor<allWords.length?allWords[cursor].ayahIndex:currentAyahIndex;
+    if(newAyah!==currentAyahIndex){currentAyahIndex=newAyah;updateCurrentAyahHighlight();}
+    setDot('ok',unsure?'✓ Ayat selesai. Kata kuning kurang jelas, cek lagi ya':'✓ Ayat selesai — lanjut!');
+    if(rec){ rec._finalBuffer=''; }
+    clearTimeout(window._hafaFeedbackTimer);
+    window._hafaFeedbackTimer=null;
+    window._lastProcessedText=null;
+  } else {
+    setDot('ok',unsure?'✓ Lanjut. Kata kuning kurang jelas terdengar':'✓ Lanjut...');
+  }
+  highlightCursor();
 
   if(cursor>=allWords.length) onSurahComplete();
 }
@@ -2420,8 +2533,8 @@ function enterRetryMode(wrongWordIdx){
   let returnIdx=wrongWordIdx;
   for(let i=wrongWordIdx-1;i>=0;i--){if(allWords[i].ayahIndex===wrongAyah)returnIdx=i;else break;}
   retryAyahStart=returnIdx;
-  for(let i=wrongWordIdx+1;i<allWords.length;i++){if(allWords[i]?.el?.className==='w correct'||allWords[i]?.el?.className==='w wrong')allWords[i].el.className='w idle';}
-  for(let i=returnIdx;i<wrongWordIdx;i++){if(allWords[i]?.el&&allWords[i].el.className!=='w correct')allWords[i].el.className='w correct';}
+  for(let i=wrongWordIdx+1;i<allWords.length;i++){if(['w correct','w unsure','w wrong'].includes(allWords[i]?.el?.className))allWords[i].el.className='w idle';}
+  for(let i=returnIdx;i<wrongWordIdx;i++){if(allWords[i]?.el&&!['w correct','w unsure'].includes(allWords[i].el.className))allWords[i].el.className='w correct';}
   if(wrongWord.el)wrongWord.el.className='w wrong';
   cursor=returnIdx;
   if(allWords[returnIdx]?.el)allWords[returnIdx].el.className='w retry-cursor';
@@ -2430,7 +2543,7 @@ function enterRetryMode(wrongWordIdx){
   document.getElementById('retryWord').textContent=wrongWord.original||wrongWord.norm;
   document.getElementById('retryBanner').classList.add('show');
   wrongWord.el.closest('.ayah-row')?.scrollIntoView({behavior:'smooth',block:'center'});
-  setDot('warn','\uD83D\uDD01 Ulangi dari kursor kuning');
+  setDot('warn','\uD83D\uDD01 Ulangi dari kata yang disorot');
 }
 function exitRetryMode(){
   allWords.forEach(w=>{if(w.el?.className==='w retry-cursor')w.el.className='w idle';});

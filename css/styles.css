@@ -732,6 +732,7 @@ body.page-hafalan-active #app {
 }
 .w.correct { color: #2D7A50; background: rgba(45,155,111,0.12); border-radius: 4px; }
 .w.wrong   { color: #C04040; background: rgba(217,79,79,0.13); text-decoration: underline wavy rgba(217,79,79,0.5); border-radius: 4px; }
+.w.unsure  { color: #8A5A00; background: rgba(240,180,40,0.22); text-decoration: underline dotted rgba(176,120,0,0.7); border-radius: 4px; }
 .w.passed  { color: rgba(26,40,32,0.28); }
 .w.skipped { color: rgba(45,155,111,0.4); background: rgba(45,155,111,0.05); }
 .w.retry-cursor { color: #2D7A50; background: rgba(45,155,111,0.2); box-shadow: 0 0 0 2px rgba(45,155,111,0.6); animation: cursorGlow 0.8s ease-in-out infinite; border-radius: 5px; }
@@ -896,6 +897,7 @@ body.page-hafalan-active #app {
   filter: blur(0);
 }
 .hafalan-mushaf.mode-uji .w.correct,
+.hafalan-mushaf.mode-uji .w.unsure,
 .hafalan-mushaf.mode-uji .w.wrong,
 .hafalan-mushaf.mode-uji .w.passed,
 .hafalan-mushaf.mode-uji .w.skipped,
@@ -1625,6 +1627,7 @@ a:focus:not(:focus-visible) {
 .hafalan-mushaf:not(.mode-uji) .w.passed,
 .hafalan-mushaf:not(.mode-uji) .w.skipped,
 .hafalan-mushaf:not(.mode-uji) .w.correct,
+.hafalan-mushaf:not(.mode-uji) .w.unsure,
 .hafalan-mushaf:not(.mode-uji) .w.wrong {
   color: var(--text) !important;
   background: transparent !important;
