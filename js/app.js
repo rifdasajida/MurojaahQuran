@@ -458,7 +458,7 @@ async function doGoogleLogin() {
   btn.innerHTML = '<div class="auth-spinner"></div> Menghubungkan...';
   const { error } = await sbClient.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: 'https://smartmurojaahquran.vercel.app' }
+    options: { redirectTo: window.location.origin }
   });
   if (error) {
     document.getElementById('auth-err').textContent = error.message;
