@@ -1050,6 +1050,7 @@ let audioChunks = [];
 let recordingInterval = null;
 let recordingSeconds = 0;
 let audioBlob = null;
+let audioIsSilent = false;
 let audioObjectURL = null;
 let playbackAudio = null;
 let isRecording = false;
@@ -1075,6 +1076,67 @@ async function toggleRecording() {
   }
 }
 
+// Beri tahu kalau tidak ada suara yang masuk saat merekam
+// (misalnya browser memilih mikrofon virtual atau mikrofonnya di-mute).
+const MIC_SILENT_PEAK = 0.004;   // jauh di bawah suara orang berbicara pelan
+const MIC_WARN_AFTER_MS = 3000;
+function watchMic(stream, noteId) {
+  const name = stream.getAudioTracks()[0]?.label || '';
+  let ctx = null, timer = null, peak = 0, measuredMs = 0, last = 0;
+  const isSilent = () => peak < MIC_SILENT_PEAK;
+  const render = () => {
+    if (measuredMs >= MIC_WARN_AFTER_MS && isSilent()) {
+      setMicNote(noteId, `Belum ada suara yang masuk${name ? ` dari ${name}` : ''}. Coba cek mikrofon yang dipilih di browser.`, true);
+    } else {
+      setMicNote(noteId, '');
+    }
+  };
+  render();
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 8192;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    timer = setInterval(() => {
+      // Selama context belum jalan, isinya nol semua. Jangan dihitung sebagai hening.
+      const elapsed = (ctx.currentTime - last) * 1000;
+      if (ctx.state !== 'running' || elapsed <= 0) return;
+      last = ctx.currentTime;
+      measuredMs += elapsed;
+      analyser.getFloatTimeDomainData(samples);
+      for (const v of samples) peak = Math.max(peak, Math.abs(v));
+      render();
+    }, 150);
+  } catch (e) {
+    console.warn('Level mikrofon tidak bisa dibaca:', e);
+  }
+  // Return true kalau seluruh rekaman hening
+  return function stop() {
+    clearInterval(timer);
+    if (ctx) ctx.close().catch(() => {});
+    const silent = measuredMs >= 500 && isSilent();
+    setMicNote(noteId, silent ? `Rekaman ini hening${name ? ` (mikrofon: ${name})` : ''}. Cek mikrofonnya, lalu rekam ulang.` : '', silent);
+    return silent;
+  };
+}
+
+function setMicNote(noteId, text, warn = false) {
+  const el = document.getElementById(noteId);
+  if (!el) return;
+  if (el.textContent !== (text || '')) el.textContent = text || '';
+  el.classList.toggle('warn', warn);
+}
+
+function confirmSilentSave() {
+  return showConfirm({
+    title: 'Rekaman ini hening',
+    message: 'Tidak ada suara yang terekam. Tetap simpan?',
+    confirmText: 'Tetap simpan'
+  });
+}
+
 async function startRecording() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -1082,13 +1144,16 @@ async function startRecording() {
     mediaRecorder = new MediaRecorder(stream);
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
     mediaRecorder.onstop = () => {
-      audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+      audioBlob = recordedBlob(mediaRecorder, audioChunks);
       if (audioObjectURL) URL.revokeObjectURL(audioObjectURL);
       audioObjectURL = URL.createObjectURL(audioBlob);
+      playbackAudio = null; // jangan putar rekaman sebelumnya
+      audioIsSilent = stopMicWatch();
       onRecordingDone();
       stream.getTracks().forEach(t => t.stop());
     };
     mediaRecorder.start();
+    const stopMicWatch = watchMic(stream, 'rec-mic-note');
     isRecording = true;
     recordingSeconds = 0;
 
@@ -1155,6 +1220,7 @@ function togglePlayback() {
 
 async function simpanSetoran() {
   if (!audioBlob) { showToast('❌ Rekam audio dulu'); return; }
+  if (audioIsSilent && !(await confirmSilentSave())) return;
   const surahSel = document.getElementById('setoran-surah-sel');
   const surahNum = parseInt(surahSel.value);
   const surahName = surahSel.options[surahSel.selectedIndex].text;
@@ -1201,6 +1267,8 @@ async function simpanSetoran() {
 }
 
 function resetRecording() {
+  setMicNote('rec-mic-note', '');
+  audioIsSilent = false;
   audioBlob = null; audioChunks = []; recordingSeconds = 0;
   if (audioObjectURL) { URL.revokeObjectURL(audioObjectURL); audioObjectURL = null; }
   if (playbackAudio) { playbackAudio.pause(); playbackAudio = null; }
@@ -1224,16 +1292,34 @@ function localDateStr(d = new Date()) {
 // ── Rekaman di Supabase Storage ──
 const AUDIO_BUCKET = 'setoran-audio';
 
+// Format rekaman tergantung browser: Chrome WebM, Safari/iPhone MP4.
+// Kalau labelnya salah, Safari menolak memutarnya.
+function recordedBlob(recorder, chunks) {
+  const type = recorder.mimeType || chunks[0]?.type || 'audio/webm';
+  return new Blob(chunks, { type: type.split(';')[0] });
+}
+
+// Rekaman iPhone lama tersimpan dengan label WebM. Kenali format aslinya dari isi file.
+async function withRealAudioType(blob) {
+  const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  const isMp4 = String.fromCharCode(...head.slice(4, 8)) === 'ftyp';
+  const isWebm = head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3;
+  return new Blob([blob], { type: isMp4 ? 'audio/mp4' : isWebm ? 'audio/webm' : blob.type });
+}
+
+// baseName tanpa ekstensi.
 // Supabase tidak melempar exception saat gagal, jadi error harus dicek manual.
-async function uploadSetoranAudio(fileName, blob) {
-  const { error } = await sbClient.storage.from(AUDIO_BUCKET).upload(fileName, blob, { contentType: 'audio/webm' });
+async function uploadSetoranAudio(baseName, blob) {
+  const contentType = blob.type || 'audio/webm';
+  const fileName = `${baseName}.${contentType === 'audio/mp4' ? 'm4a' : 'webm'}`;
+  const { error } = await sbClient.storage.from(AUDIO_BUCKET).upload(fileName, blob, { contentType });
   if (error) throw error;
   return sbClient.storage.from(AUDIO_BUCKET).getPublicUrl(fileName).data.publicUrl;
 }
 
 // Upload rekaman lalu simpan barisnya. Melempar error kalau salah satunya gagal.
 async function saveSetoranToCloud(row, blob) {
-  const audioUrl = await uploadSetoranAudio(`${currentUser.id}/${Date.now()}.webm`, blob);
+  const audioUrl = await uploadSetoranAudio(`${currentUser.id}/${Date.now()}`, blob);
   const { error } = await sbClient.from('setoran').insert({ ...row, user_id: currentUser.id, audio_url: audioUrl });
   if (error) {
     await deleteAudioFiles([audioUrl]); // jangan tinggalkan file tanpa pemilik
@@ -1258,6 +1344,7 @@ async function signRecordingPlayers(players) {
     const path = ownAudioPath(el.dataset.recUrl);
     if (sbClient && path) own.push({ el, path });
     else el.src = el.dataset.recUrl; // rekaman lokal (blob:) atau belum login
+    if (el.dataset.recUrl.startsWith('blob:')) replaceIfLocalRecordingGone(el);
     el.onerror = () => retryRecordingPlayer(el);
   });
   if (!own.length) return;
@@ -1276,12 +1363,32 @@ async function signRecordingPlayers(players) {
   });
 }
 
-// Link bisa kedaluwarsa kalau halaman dibiarkan terbuka: minta link baru lalu putar lagi.
+// Rekaman tanpa login cuma ada di memori, jadi hilang setelah halaman di-refresh.
+async function replaceIfLocalRecordingGone(el) {
+  try {
+    await fetch(el.dataset.recUrl);
+  } catch (e) {
+    const note = document.createElement('div');
+    note.className = 'hk-rec-no-audio';
+    note.textContent = currentUser ? 'Rekaman tidak tersedia' : 'Rekaman tidak tersimpan. Masuk dulu supaya rekaman berikutnya bisa diputar lagi.';
+    el.replaceWith(note);
+  }
+}
+
+// Gagal diputar: link kedaluwarsa atau label formatnya salah.
+// Ambil filenya langsung, betulkan labelnya, lalu putar lagi.
 async function retryRecordingPlayer(el) {
   const now = Date.now();
   if (!ownAudioPath(el.dataset.recUrl) || now - Number(el.dataset.retriedAt || 0) < 10000) return;
   el.dataset.retriedAt = now;
-  await signRecordingPlayers([el]);
+  try {
+    const { data, error } = await sbClient.storage.from(AUDIO_BUCKET).download(ownAudioPath(el.dataset.recUrl));
+    if (error) throw error;
+    el.src = URL.createObjectURL(await withRealAudioType(data));
+  } catch (e) {
+    console.warn('Rekaman gagal dimuat ulang:', e);
+    await signRecordingPlayers([el]);
+  }
   el.play().catch(() => {});
 }
 
@@ -1862,6 +1969,38 @@ function setMicOff(){
 //  SESSION CONTROL
 // ════════════════════════════════════════════════════════════
 function toggleSession(){if(sessionActive)stopSession();else startSession();}
+// Pesan untuk error pengenalan suara yang tidak akan hilang dengan mencoba lagi
+function speechErrorText(code){
+  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  switch(code){
+    case 'not-allowed': return 'Izinkan akses mikrofon di browser, lalu coba lagi.';
+    case 'service-not-allowed': return ios
+      ? 'Pengenalan suara mati. Aktifkan Dikte di Pengaturan → Umum → Papan Ketik, lalu buka lewat Safari.'
+      : 'Browser ini tidak mengizinkan pengenalan suara. Coba pakai Chrome atau Safari.';
+    case 'audio-capture': return 'Mikrofon tidak terbaca. Cek mikrofon yang dipilih di browser.';
+    case 'language-not-supported': return 'Pengenalan suara bahasa Arab belum tersedia di perangkat ini.';
+    case 'network': return 'Pengenalan suara butuh koneksi internet. Cek koneksimu, lalu coba lagi.';
+    default: return null;
+  }
+}
+const SR_MAX_FAILURES = 3;
+const SR_NOT_HEARD_MS = 8000;
+let srFailures = 0, srHeard = false, srNotHeardTimer = null, srNotHeard = false;
+function failSession(code){
+  stopSession();
+  setDot('', speechErrorText(code) || `Pengenalan suara berhenti${code ? ` (${code})` : ''}. Coba lagi.`);
+  showToast('❌ Suara tidak bisa ditangkap');
+}
+function startRec(){
+  try{ rec.start(); }
+  catch(e){
+    console.warn('Speech recognition gagal mulai:', e);
+    if(++srFailures>=SR_MAX_FAILURES){ failSession(); return; }
+    rec=createRec();
+    setTimeout(()=>{ if(sessionActive&&rec) startRec(); }, _SR_RESTART_DELAY);
+  }
+}
+
 function startSession(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){showToast('❌ Browser tidak mendukung speech recognition');return;}
@@ -1870,20 +2009,32 @@ function startSession(){
   // Track activity
   trackDailyActivity('murojaah');
 
+  // Sesi baru: jangan bawa sisa sesi sebelumnya
+  window._lastProcessedText=null;
+  srFailures=0; srHeard=false; srNotHeard=false;
+  clearTimeout(srNotHeardTimer);
+  srNotHeardTimer=setTimeout(()=>{
+    if(!sessionActive||srHeard)return;
+    srNotHeard=true;
+    setDot('rec','Belum ada suara yang tertangkap. Cek mikrofonmu.');
+  },SR_NOT_HEARD_MS);
+
   window.srWarmingUp=true;
   window._interimDisplayTimer=null;
-  setTimeout(()=>{window.srWarmingUp=false;log('✅ Siap — mulai membaca');},_SR_WARMUP_MS);
-  try{rec.start();}catch(e){}
+  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)log('✅ Siap — mulai membaca');},_SR_WARMUP_MS);
   const micBtn = document.getElementById('btnMic');
   micBtn.classList.add('live');
   micBtn.setAttribute('aria-pressed', 'true');
   micBtn.setAttribute('aria-label', 'Hentikan sesi murojaah');
+  startRec();
 }
 function stopSession(){
   sessionActive=false;
   clearTimeout(window._hafaFeedbackTimer); window._hafaFeedbackTimer=null;
   clearTimeout(window._interimDisplayTimer); window._interimDisplayTimer=null;
-  if(rec){ rec._finalBuffer=''; try{rec.stop();}catch(e){} }
+  clearTimeout(srNotHeardTimer);
+  // Buang recognizer-nya: kalau dipakai lagi, kalimat pertama sesi berikutnya terlewat
+  if(rec){ rec._finalBuffer=''; try{rec.stop();}catch(e){} rec=null; }
   recRunning=false;setMicOff();
   const micBtn = document.getElementById('btnMic');
   if (micBtn) {
@@ -1912,13 +2063,21 @@ function createRec(){
   r.maxAlternatives=3;
   r._lastFinalIdx=-1;
 
-  r.onstart=()=>{recRunning=true;setDot('rec','Mendengarkan...');};
+  r._lastInterim='';
+
+  r.onstart=()=>{
+    if(rec!==r)return;
+    recRunning=true;
+    if(!srNotHeard)setDot('rec','Mendengarkan...');
+  };
 
   // Buffer akumulasi final
   r._finalBuffer = '';
 
   r.onresult=(e)=>{
-    if(!sessionActive)return;
+    if(!sessionActive||rec!==r)return;
+    srHeard=true; srFailures=0;
+    if(srNotHeard){srNotHeard=false;setDot('rec','Mendengarkan...');}
     if(window.srWarmingUp)return;
 
     let newFinal='', interim='';
@@ -1943,6 +2102,7 @@ function createRec(){
 
     // === FINAL RESULT ===
     if(newFinal.trim()){
+      r._lastInterim='';
       clearTimeout(window._interimDisplayTimer);
       window._interimDisplayTimer=null;
       clearInterimMark();
@@ -1979,6 +2139,7 @@ function createRec(){
     }
 
     // === INTERIM RESULT — visual only ===
+    if(interim) r._lastInterim=interim;
     if(interim && !window._hafaFeedbackTimer && !r._finalBuffer){
       clearTimeout(window._interimDisplayTimer);
       const applyInterim=()=>{
@@ -2000,16 +2161,21 @@ function createRec(){
   };
 
   r.onerror=(e)=>{
-    if(e.error==='not-allowed'){showToast('❌ Izinkan mikrofon');stopSession();}
-    else if(e.error==='no-speech'){
-      // Normal — just restart silently
-      recRunning=false;
-    }
-    else if(e.error!=='aborted'){log('⚠️ '+e.error);recRunning=false;rec=null;}
+    if(rec!==r||!sessionActive)return;
+    recRunning=false;
+    if(e.error==='no-speech')return; // wajar, onend akan mulai lagi
+    if(speechErrorText(e.error)||++srFailures>=SR_MAX_FAILURES)failSession(e.error);
   };
   r.onend=()=>{
+    if(rec!==r)return; // sesi sudah dihentikan atau sudah diganti
     recRunning=false;
     if(!sessionActive){setMicOff();return;}
+    // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
+    if(!r._finalBuffer.trim() && r._lastInterim &&
+       normalizeArabic(r._lastInterim)!==normalizeArabic(window._lastProcessedText||'')){
+      r._finalBuffer=r._lastInterim;
+    }
+    r._lastInterim='';
     // Process any remaining buffer from old rec before creating new one
     if(r._finalBuffer && r._finalBuffer.trim()){
       clearTimeout(window._hafaFeedbackTimer);
@@ -2027,7 +2193,7 @@ function createRec(){
     window._hafaFeedbackTimer=null;
     // Restart SR — create fresh instance to avoid stale state on Safari
     rec=createRec();if(!rec)return;
-    setTimeout(()=>{if(sessionActive&&rec){try{rec.start();}catch(e){}}}, _SR_RESTART_DELAY);
+    setTimeout(()=>{if(sessionActive&&rec)startRec();}, _SR_RESTART_DELAY);
   };
   return r;
 }
@@ -3057,6 +3223,8 @@ function startSambungRec() {
       setDotSambung('rec', '🎙 Tidak terdengar — tap mic untuk coba lagi');
     } else if (e.error === 'aborted') {
       // Normal abort, tidak perlu pesan
+    } else {
+      setDotSambung('warn', '❌ ' + (speechErrorText(e.error) || `Suara tidak bisa ditangkap (${e.error}). Tap mic untuk coba lagi`));
     }
   };
 
@@ -3728,7 +3896,7 @@ let hkRecState = {
   surahNum: 0, from: 1, to: 5,
   recorder: null, chunks: [], blob: null, objectUrl: null,
   isRecording: false, seconds: 0, interval: null,
-  playback: null
+  playback: null, silent: false
 };
 
 function openHkRecModal(surahNum) {
@@ -3757,6 +3925,8 @@ function openHkRecModal(surahNum) {
   document.getElementById('hk-rec-modal-title').textContent = `Setor Hafalan · ${name}`;
   document.getElementById('hk-rec-range-label').textContent = `Ayat ${suggestFrom} – ${suggestTo}`;
   document.getElementById('hk-rec-label').textContent = 'Tap untuk rekam';
+  hkRecState.silent = false;
+  setMicNote('hk-rec-mic-note', '');
   document.getElementById('hk-rec-timer').style.display = 'none';
   document.getElementById('hk-rec-player').classList.remove('show');
   document.getElementById('hk-rec-save-btn').style.display = 'none';
@@ -3830,13 +4000,16 @@ async function startHkRec() {
     hkRecState.recorder = new MediaRecorder(stream);
     hkRecState.recorder.ondataavailable = e => { if (e.data.size > 0) hkRecState.chunks.push(e.data); };
     hkRecState.recorder.onstop = () => {
-      hkRecState.blob = new Blob(hkRecState.chunks, { type: 'audio/webm' });
+      hkRecState.blob = recordedBlob(hkRecState.recorder, hkRecState.chunks);
       if (hkRecState.objectUrl) URL.revokeObjectURL(hkRecState.objectUrl);
       hkRecState.objectUrl = URL.createObjectURL(hkRecState.blob);
+      hkRecState.playback = null; // jangan putar rekaman sebelumnya
+      hkRecState.silent = stopMicWatch();
       onHkRecDone();
       stream.getTracks().forEach(t => t.stop());
     };
     hkRecState.recorder.start();
+    const stopMicWatch = watchMic(stream, 'hk-rec-mic-note');
     hkRecState.isRecording = true;
     hkRecState.seconds = 0;
 
@@ -3943,6 +4116,7 @@ function toggleHkPlayback() {
 
 async function saveHkRecording() {
   if (!hkRecState.blob) { showToast('❌ Rekam audio dulu'); return; }
+  if (hkRecState.silent && !(await confirmSilentSave())) return;
   const from = parseInt(document.getElementById('hk-rec-from').value) || hkRecState.from;
   const to = parseInt(document.getElementById('hk-rec-to').value) || hkRecState.to;
   const surahNum = hkRecState.surahNum;
@@ -3955,7 +4129,7 @@ async function saveHkRecording() {
   let audioUrl = hkRecState.objectUrl || null;
   if (sbClient && currentUser && hkRecState.blob) {
     try {
-      audioUrl = await uploadSetoranAudio(`${currentUser.id}/hk_${surahNum}_${Date.now()}.webm`, hkRecState.blob);
+      audioUrl = await uploadSetoranAudio(`${currentUser.id}/hk_${surahNum}_${Date.now()}`, hkRecState.blob);
     } catch (e) {
       console.error('saveHkRecording:', e);
       showToast('❌ Gagal menyimpan. Rekaman masih ada, coba lagi');
@@ -3985,7 +4159,9 @@ async function saveHkRecording() {
 
   // Close modal
   document.getElementById('hk-rec-modal').classList.remove('open');
-  showToast(`✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`);
+  showToast(currentUser
+    ? `✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`
+    : `✅ Ayat ${from}–${to} tercatat. Masuk supaya rekamannya ikut tersimpan`);
   playCorrectSound();
 }
 
