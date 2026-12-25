@@ -1969,6 +1969,38 @@ function setMicOff(){
 //  SESSION CONTROL
 // ════════════════════════════════════════════════════════════
 function toggleSession(){if(sessionActive)stopSession();else startSession();}
+// Pesan untuk error pengenalan suara yang tidak akan hilang dengan mencoba lagi
+function speechErrorText(code){
+  const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  switch(code){
+    case 'not-allowed': return 'Izinkan akses mikrofon di browser, lalu coba lagi.';
+    case 'service-not-allowed': return ios
+      ? 'Pengenalan suara mati. Aktifkan Dikte di Pengaturan → Umum → Papan Ketik, lalu buka lewat Safari.'
+      : 'Browser ini tidak mengizinkan pengenalan suara. Coba pakai Chrome atau Safari.';
+    case 'audio-capture': return 'Mikrofon tidak terbaca. Cek mikrofon yang dipilih di browser.';
+    case 'language-not-supported': return 'Pengenalan suara bahasa Arab belum tersedia di perangkat ini.';
+    case 'network': return 'Pengenalan suara butuh koneksi internet. Cek koneksimu, lalu coba lagi.';
+    default: return null;
+  }
+}
+const SR_MAX_FAILURES = 3;
+const SR_NOT_HEARD_MS = 8000;
+let srFailures = 0, srHeard = false, srNotHeardTimer = null, srNotHeard = false;
+function failSession(code){
+  stopSession();
+  setDot('', speechErrorText(code) || `Pengenalan suara berhenti${code ? ` (${code})` : ''}. Coba lagi.`);
+  showToast('❌ Suara tidak bisa ditangkap');
+}
+function startRec(){
+  try{ rec.start(); }
+  catch(e){
+    console.warn('Speech recognition gagal mulai:', e);
+    if(++srFailures>=SR_MAX_FAILURES){ failSession(); return; }
+    rec=createRec();
+    setTimeout(()=>{ if(sessionActive&&rec) startRec(); }, _SR_RESTART_DELAY);
+  }
+}
+
 function startSession(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){showToast('❌ Browser tidak mendukung speech recognition');return;}
@@ -1977,20 +2009,32 @@ function startSession(){
   // Track activity
   trackDailyActivity('murojaah');
 
+  // Sesi baru: jangan bawa sisa sesi sebelumnya
+  window._lastProcessedText=null;
+  srFailures=0; srHeard=false; srNotHeard=false;
+  clearTimeout(srNotHeardTimer);
+  srNotHeardTimer=setTimeout(()=>{
+    if(!sessionActive||srHeard)return;
+    srNotHeard=true;
+    setDot('rec','Belum ada suara yang tertangkap. Cek mikrofonmu.');
+  },SR_NOT_HEARD_MS);
+
   window.srWarmingUp=true;
   window._interimDisplayTimer=null;
-  setTimeout(()=>{window.srWarmingUp=false;log('✅ Siap — mulai membaca');},_SR_WARMUP_MS);
-  try{rec.start();}catch(e){}
+  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)log('✅ Siap — mulai membaca');},_SR_WARMUP_MS);
   const micBtn = document.getElementById('btnMic');
   micBtn.classList.add('live');
   micBtn.setAttribute('aria-pressed', 'true');
   micBtn.setAttribute('aria-label', 'Hentikan sesi murojaah');
+  startRec();
 }
 function stopSession(){
   sessionActive=false;
   clearTimeout(window._hafaFeedbackTimer); window._hafaFeedbackTimer=null;
   clearTimeout(window._interimDisplayTimer); window._interimDisplayTimer=null;
-  if(rec){ rec._finalBuffer=''; try{rec.stop();}catch(e){} }
+  clearTimeout(srNotHeardTimer);
+  // Buang recognizer-nya: kalau dipakai lagi, kalimat pertama sesi berikutnya terlewat
+  if(rec){ rec._finalBuffer=''; try{rec.stop();}catch(e){} rec=null; }
   recRunning=false;setMicOff();
   const micBtn = document.getElementById('btnMic');
   if (micBtn) {
@@ -2019,13 +2063,21 @@ function createRec(){
   r.maxAlternatives=3;
   r._lastFinalIdx=-1;
 
-  r.onstart=()=>{recRunning=true;setDot('rec','Mendengarkan...');};
+  r._lastInterim='';
+
+  r.onstart=()=>{
+    if(rec!==r)return;
+    recRunning=true;
+    if(!srNotHeard)setDot('rec','Mendengarkan...');
+  };
 
   // Buffer akumulasi final
   r._finalBuffer = '';
 
   r.onresult=(e)=>{
-    if(!sessionActive)return;
+    if(!sessionActive||rec!==r)return;
+    srHeard=true; srFailures=0;
+    if(srNotHeard){srNotHeard=false;setDot('rec','Mendengarkan...');}
     if(window.srWarmingUp)return;
 
     let newFinal='', interim='';
@@ -2050,6 +2102,7 @@ function createRec(){
 
     // === FINAL RESULT ===
     if(newFinal.trim()){
+      r._lastInterim='';
       clearTimeout(window._interimDisplayTimer);
       window._interimDisplayTimer=null;
       clearInterimMark();
@@ -2086,6 +2139,7 @@ function createRec(){
     }
 
     // === INTERIM RESULT — visual only ===
+    if(interim) r._lastInterim=interim;
     if(interim && !window._hafaFeedbackTimer && !r._finalBuffer){
       clearTimeout(window._interimDisplayTimer);
       const applyInterim=()=>{
@@ -2107,16 +2161,21 @@ function createRec(){
   };
 
   r.onerror=(e)=>{
-    if(e.error==='not-allowed'){showToast('❌ Izinkan mikrofon');stopSession();}
-    else if(e.error==='no-speech'){
-      // Normal — just restart silently
-      recRunning=false;
-    }
-    else if(e.error!=='aborted'){log('⚠️ '+e.error);recRunning=false;rec=null;}
+    if(rec!==r||!sessionActive)return;
+    recRunning=false;
+    if(e.error==='no-speech')return; // wajar, onend akan mulai lagi
+    if(speechErrorText(e.error)||++srFailures>=SR_MAX_FAILURES)failSession(e.error);
   };
   r.onend=()=>{
+    if(rec!==r)return; // sesi sudah dihentikan atau sudah diganti
     recRunning=false;
     if(!sessionActive){setMicOff();return;}
+    // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
+    if(!r._finalBuffer.trim() && r._lastInterim &&
+       normalizeArabic(r._lastInterim)!==normalizeArabic(window._lastProcessedText||'')){
+      r._finalBuffer=r._lastInterim;
+    }
+    r._lastInterim='';
     // Process any remaining buffer from old rec before creating new one
     if(r._finalBuffer && r._finalBuffer.trim()){
       clearTimeout(window._hafaFeedbackTimer);
@@ -2134,7 +2193,7 @@ function createRec(){
     window._hafaFeedbackTimer=null;
     // Restart SR — create fresh instance to avoid stale state on Safari
     rec=createRec();if(!rec)return;
-    setTimeout(()=>{if(sessionActive&&rec){try{rec.start();}catch(e){}}}, _SR_RESTART_DELAY);
+    setTimeout(()=>{if(sessionActive&&rec)startRec();}, _SR_RESTART_DELAY);
   };
   return r;
 }
@@ -3164,6 +3223,8 @@ function startSambungRec() {
       setDotSambung('rec', '🎙 Tidak terdengar — tap mic untuk coba lagi');
     } else if (e.error === 'aborted') {
       // Normal abort, tidak perlu pesan
+    } else {
+      setDotSambung('warn', '❌ ' + (speechErrorText(e.error) || `Suara tidak bisa ditangkap (${e.error}). Tap mic untuk coba lagi`));
     }
   };
 
