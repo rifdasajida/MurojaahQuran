@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Murajaah — Hafalan Al-Quran</title>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/styles.css?v=42">
+<link rel="stylesheet" href="./css/styles.css?v=43">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DGTDD0RQ9K"></script>
@@ -287,7 +287,7 @@
         </div>
         <div id="capturedTextRow" style="display:none;background:rgba(45,155,111,0.06);border:1px solid rgba(45,155,111,0.15);border-radius:8px;padding:6px 10px;margin-bottom:8px;min-height:28px">
           <span style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);display:block;margin-bottom:2px">Tertangkap mic:</span>
-          <span id="capturedTextAr" style="font-family:'UthmanicHafs','Amiri',serif;font-size:18px;direction:rtl;color:var(--accent-dark);display:block;min-height:24px;text-align:right">—</span>
+          <span id="capturedTextAr" style="font-family:var(--font-ar);font-size:18px;direction:rtl;color:var(--accent-dark);display:block;min-height:24px;text-align:right">—</span>
         </div>
 
         <div class="controls-row">
@@ -457,14 +457,14 @@
 
         <!-- Captured mic box (abu murni) -->
         <div id="sambung-captured-row" style="display:none;background:#F0F0F0;border:1px solid #E0E0E0;border-radius:8px;padding:8px 12px;text-align:right;margin-bottom:6px">
-          <span id="sambung-captured-ar" style="font-family:'UthmanicHafs','Amiri',serif;font-size:18px;direction:rtl;color:#999;display:block;line-height:1.8">—</span>
+          <span id="sambung-captured-ar" style="font-family:var(--font-ar);font-size:18px;direction:rtl;color:#999;display:block;line-height:1.8">—</span>
         </div>
 
         <!-- Hint box (oranye muda) -->
         <div id="sambung-countdown" style="display:none;font-size:11px;color:var(--muted);text-align:center;padding:4px;font-family:var(--font-mono)"></div>
         <div id="sambung-hint-box" style="display:none;background:#FFF5E6;border:1px solid rgba(224,123,42,0.25);border-radius:8px;padding:8px 12px;text-align:right;margin-bottom:6px">
           <div style="font-size:11px;color:#8A5000;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px">Hint — 2 kata pertama</div>
-          <div id="sambung-hint-text" style="font-family:'UthmanicHafs','Amiri',serif;font-size:18px;direction:rtl;color:#9A4E00;line-height:1.8">—</div>
+          <div id="sambung-hint-text" style="font-family:var(--font-ar);font-size:18px;direction:rtl;color:#9A4E00;line-height:1.8">—</div>
         </div>
 
         <!-- Result jawaban benar/salah — hidden sampai validasi -->
@@ -736,6 +736,6 @@
   <span>© 2026 Murajaah</span>
 </footer>
 
-<script src="./js/app.js?v=43"></script>
+<script src="./js/app.js?v=44"></script>
 </body>
 </html>

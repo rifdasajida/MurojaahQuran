@@ -12,34 +12,34 @@ let currentUser = null;
 // ════════════════════════════════════════════════════════════
 const SURAHS = {
   1: { name:"Al-Fatihah", num:1, bismillah:false, ayahs:[
-    {n:1,words:["بِسْمِ","اللَّهِ","الرَّحْمَٰنِ","الرَّحِيمِ"]},
-    {n:2,words:["الْحَمْدُ","لِلَّهِ","رَبِّ","الْعَالَمِينَ"]},
-    {n:3,words:["الرَّحْمَٰنِ","الرَّحِيمِ"]},
-    {n:4,words:["مَالِكِ","يَوْمِ","الدِّينِ"]},
-    {n:5,words:["إِيَّاكَ","نَعْبُدُ","وَإِيَّاكَ","نَسْتَعِينُ"]},
-    {n:6,words:["اهْدِنَا","الصِّرَاطَ","الْمُسْتَقِيمَ"]},
-    {n:7,words:["صِرَاطَ","الَّذِينَ","أَنْعَمْتَ","عَلَيْهِمْ","غَيْرِ","الْمَغْضُوبِ","عَلَيْهِمْ","وَلَا","الضَّالِّينَ"]}
+    {n:1,words:["بِسْمِ","اللّٰهِ","الرَّحْمٰنِ","الرَّحِيْمِ"]},
+    {n:2,words:["اَلْحَمْدُ","لِلّٰهِ","رَبِّ","الْعٰلَمِيْنَۙ"]},
+    {n:3,words:["الرَّحْمٰنِ","الرَّحِيْمِۙ"]},
+    {n:4,words:["مٰلِكِ","يَوْمِ","الدِّيْنِۗ"]},
+    {n:5,words:["اِيَّاكَ","نَعْبُدُ","وَاِيَّاكَ","نَسْتَعِيْنُۗ"]},
+    {n:6,words:["اِهْدِنَا","الصِّرَاطَ","الْمُسْتَقِيْمَۙ"]},
+    {n:7,words:["صِرَاطَ","الَّذِيْنَ","اَنْعَمْتَ","عَلَيْهِمْ ەۙ","غَيْرِ","الْمَغْضُوْبِ","عَلَيْهِمْ","وَلَا","الضَّاۤلِّيْنَ ࣖ"]}
   ]},
   112: { name:"Al-Ikhlas", num:112, bismillah:true, ayahs:[
-    {n:1,words:["قُلْ","هُوَ","اللَّهُ","أَحَدٌ"]},
-    {n:2,words:["اللَّهُ","الصَّمَدُ"]},
-    {n:3,words:["لَمْ","يَلِدْ","وَلَمْ","يُولَدْ"]},
-    {n:4,words:["وَلَمْ","يَكُن","لَّهُ","كُفُوًا","أَحَدٌ"]}
+    {n:1,words:["قُلْ","هُوَ","اللّٰهُ","اَحَدٌۚ"]},
+    {n:2,words:["اَللّٰهُ","الصَّمَدُۚ"]},
+    {n:3,words:["لَمْ","يَلِدْ","وَلَمْ","يُوْلَدْۙ"]},
+    {n:4,words:["وَلَمْ","يَكُنْ","لَّهٗ","كُفُوًا","اَحَدٌ ࣖ"]}
   ]},
   113: { name:"Al-Falaq", num:113, bismillah:true, ayahs:[
-    {n:1,words:["قُلْ","أَعُوذُ","بِرَبِّ","الْفَلَقِ"]},
-    {n:2,words:["مِن","شَرِّ","مَا","خَلَقَ"]},
-    {n:3,words:["وَمِن","شَرِّ","غَاسِقٍ","إِذَا","وَقَبَ"]},
-    {n:4,words:["وَمِن","شَرِّ","النَّفَّاثَاتِ","فِي","الْعُقَدِ"]},
-    {n:5,words:["وَمِن","شَرِّ","حَاسِدٍ","إِذَا","حَسَدَ"]}
+    {n:1,words:["قُلْ","اَعُوْذُ","بِرَبِّ","الْفَلَقِۙ"]},
+    {n:2,words:["مِنْ","شَرِّ","مَا","خَلَقَۙ"]},
+    {n:3,words:["وَمِنْ","شَرِّ","غَاسِقٍ","اِذَا","وَقَبَۙ"]},
+    {n:4,words:["وَمِنْ","شَرِّ","النَّفّٰثٰتِ","فِى","الْعُقَدِۙ"]},
+    {n:5,words:["وَمِنْ","شَرِّ","حَاسِدٍ","اِذَا","حَسَدَ ࣖ"]}
   ]},
   114: { name:"An-Nas", num:114, bismillah:true, ayahs:[
-    {n:1,words:["قُلْ","أَعُوذُ","بِرَبِّ","النَّاسِ"]},
-    {n:2,words:["مَلِكِ","النَّاسِ"]},
-    {n:3,words:["إِلَٰهِ","النَّاسِ"]},
-    {n:4,words:["مِن","شَرِّ","الْوَسْوَاسِ","الْخَنَّاسِ"]},
-    {n:5,words:["الَّذِي","يُوَسْوِسُ","فِي","صُدُورِ","النَّاسِ"]},
-    {n:6,words:["مِنَ","الْجِنَّةِ","وَالنَّاسِ"]}
+    {n:1,words:["قُلْ","اَعُوْذُ","بِرَبِّ","النَّاسِۙ"]},
+    {n:2,words:["مَلِكِ","النَّاسِۙ"]},
+    {n:3,words:["اِلٰهِ","النَّاسِۙ"]},
+    {n:4,words:["مِنْ","شَرِّ","الْوَسْوَاسِ ەۙ","الْخَنَّاسِۖ"]},
+    {n:5,words:["الَّذِيْ","يُوَسْوِسُ","فِيْ","صُدُوْرِ","النَّاسِۙ"]},
+    {n:6,words:["مِنَ","الْجِنَّةِ","وَالنَّاسِ ࣖ"]}
   ]}
 };
 
@@ -1591,58 +1591,53 @@ async function loadDynamicSurah(surahNum) {
   if (dynamicSurahCache[surahNum]) return dynamicSurahCache[surahNum];
   const meta = JUZ_SURAHS[surahNum];
   if (!meta) return null;
-  return await fetchSurahFromCDN(surahNum, meta);
+  return await fetchSurah(surahNum, meta);
 }
 
-async function fetchSurahFromCDN(surahNum, meta) {
-  if (dynamicSurahCache[surahNum]) {
-    SURAHS[surahNum] = dynamicSurahCache[surahNum];
-    return dynamicSurahCache[surahNum];
+// Teks mushaf standar Indonesia (Kemenag), disimpan di situs ini sendiri.
+// Harus tampil dengan font LPMQ: tanda waqafnya memakai kode yang di font lain bisa jadi huruf.
+// Tanda waqaf yang berdiri sendiri ditempelkan ke kata sebelumnya; ۞ ke kata sesudahnya.
+const MUSHAF_ONLY_MARK = /\s*\u06D5/g;
+let mushafFontMissing = false;
+// Tanpa font LPMQ, tanda \u06D5 tampil sebagai huruf ha. Lebih baik tidak ditampilkan.
+function hideMushafOnlyMarks() {
+  mushafFontMissing = true;
+  Object.values(SURAHS).forEach(s => s.ayahs?.forEach(a => { a.words = a.words.map(w => w.replace(MUSHAF_ONLY_MARK, '')); }));
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    if (node.data.includes('\u06D5')) node.data = node.data.replace(MUSHAF_ONLY_MARK, '');
   }
-  const STRIP = /[\u0600-\u0605\u0616-\u061A\u06D6-\u06E4\u06E7-\u06E9\u0615\u0640]/g;
-  function parseWords(text, n) {
-    let words = text.trim().split(/\s+/).map(w => w.replace(STRIP,'').trim()).filter(w => w.length > 0);
-    if (n === 1 && words.length >= 4) {
-      const f = normalizeArabic(words[0]);
-      if (f.startsWith('\u0628\u0633\u0645')) words = words.slice(4);
-    }
-    return words;
-  }
-  const urls = [
-    'https://cdn.jsdelivr.net/npm/quran-json@3.1.2/dist/chapters/' + surahNum + '.json',
-    'https://api.alquran.cloud/v1/surah/' + surahNum + '/quran-uthmani'
-  ];
-  for (const url of urls) {
+}
+document.fonts.load('20px "LPMQ Isep Misbah"', '\u0628')
+  .then(faces => { if (!faces.length) hideMushafOnlyMarks(); }, hideMushafOnlyMarks);
+
+function splitAyah(text) {
+  if (mushafFontMissing) text = text.replace(MUSHAF_ONLY_MARK, '');
+  const words = [];
+  let lead = '';
+  text.trim().split(/\s+/).forEach(part => {
+    if (/[\u0621-\u064A]/.test(part)) { words.push(lead + part); lead = ''; }
+    else if (part === '\u06DE' || !words.length) lead += part + ' ';
+    else words[words.length - 1] += ' ' + part;
+  });
+  return words;
+}
+async function fetchSurah(surahNum, meta) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const ctrl = new AbortController();
       const tmo = setTimeout(() => ctrl.abort(), 10000);
-      const res = await fetch(url, {signal: ctrl.signal});
+      const res = await fetch('data/quran/' + surahNum + '.json', {signal: ctrl.signal});
       clearTimeout(tmo);
-      if (!res.ok) continue;
-      const data = await res.json();
-      const ayahs = [];
-      if (Array.isArray(data)) {
-        data.forEach((v, i) => {
-          const text = typeof v === 'string' ? v : (v.text || v.arabic || '');
-          const n = v.verse || (i + 1);
-          const words = parseWords(text, n);
-          if (words.length) ayahs.push({n, words});
-        });
-      } else if (data.data && data.data.ayahs) {
-        data.data.ayahs.forEach(v => {
-          const words = parseWords(v.text || '', v.numberInSurah);
-          if (words.length) ayahs.push({n: v.numberInSurah, words});
-        });
-      }
-      if (ayahs.length > 0) {
-        const entry = {name: meta.name, num: surahNum, bismillah: meta.bismillah, ayahs, _dynamic: true};
-        dynamicSurahCache[surahNum] = entry;
-        SURAHS[surahNum] = entry;
-        console.log('Loaded surah ' + surahNum + ': ' + ayahs.length + ' ayahs');
-        return entry;
-      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const ayahs = (await res.json()).map((text, i) => ({n: i + 1, words: splitAyah(text)}));
+      const entry = {name: meta.name, num: surahNum, bismillah: meta.bismillah, ayahs, _dynamic: true};
+      dynamicSurahCache[surahNum] = entry;
+      SURAHS[surahNum] = entry;
+      return entry;
     } catch(e) {
-      console.warn('Failed ' + url + ':', e.message);
+      console.warn('Gagal memuat surah ' + surahNum + ':', e.message);
     }
   }
   return null;
@@ -1726,6 +1721,7 @@ function refForms(word) {
   const forms = new Set([
     canonArabic(word),
     canonArabic(word.replace(/[\u0648\u0649]\u0670/g,'\u0627').replace(/\u0670/g,'\u0627')),
+    canonArabic(word.replace(/\u0670[\u0648\u0649\u064A](?![\u064B-\u0652])/g,'\u0627').replace(/\u0670/g,'\u0627')),
     canonArabic(word.replace(/\u06E5/g,'\u0648').replace(/[\u06E6\u06E7]/g,'\u064A').replace(/\u0670/g,'\u0627')),
   ]);
   forms.delete('');
@@ -1967,7 +1963,7 @@ function renderMushaf(surah){
   if(surah.bismillah&&surah.num!==1&&surah.num!==9){
     const bis=document.createElement('div');
     bis.className='bismillah';
-    bis.textContent='\u0628\u0650\u0633\u0652\u0645\u0650 \u0627\u0644\u0644\u0651\u064e\u0647\u0650 \u0627\u0644\u0631\u0651\u064e\u062d\u0652\u0645\u064e\u0670\u0646\u0650 \u0627\u0644\u0631\u0651\u064e\u062d\u0650\u064a\u0645\u0650';
+    bis.textContent=SURAHS[1].ayahs[0].words.join(' ');
     body.appendChild(bis);
   }
   surah.ayahs.forEach((ayah,ayahIdx)=>{
