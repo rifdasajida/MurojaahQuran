@@ -1697,77 +1697,6 @@ function normalizeArabicStrict(text) {
     .replace(/[\u0622\u0671]/g,'\u0627')
     .replace(/\u0649/g,'\u064A').replace(/\u0629/g,'\u0647').replace(/\u0640/g,'').trim();
 }
-function alternateNormalize(text) {
-  if (!text || typeof text !== 'string') return '';
-  return normalizeArabic(text).replace(/\u0621/g,'').replace(/\u0626/g,'\u064A').replace(/\u0624/g,'\u0648').trim();
-}
-function editDist(a,b) {
-  const m=a.length,n=b.length; if(!m)return n; if(!n)return m;
-  const dp=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
-  for(let j=0;j<=n;j++)dp[0][j]=j;
-  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)dp[i][j]=a[i-1]===b[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
-  return dp[m][n];
-}
-function simNorm(s,r) {
-  if(!s||!r)return 0; if(s===r)return 1;
-  const sF=s[0],rF=r[0];
-  if(s.length>=2&&r.length>=2){
-    if((sF==='\u0641'&&rF==='\u0648')||(sF==='\u0648'&&rF==='\u0641')){
-      if(editDist(s.slice(1),r.slice(1))<=1)return 0;
-    }
-  }
-  const maxLen=Math.max(s.length,r.length);
-  let sim=1-editDist(s,r)/maxLen;
-  // Softer first-char penalty (Safari SR often varies first char)
-  if(sF!==rF)sim*=0.82;
-  const lr=Math.min(s.length,r.length)/maxLen;
-  if(lr<0.55)sim*=lr;
-  return Math.max(0,sim);
-}
-function spokenCandidates(spoken) {
-  const s=normalizeArabic(spoken);
-  const c=new Set([s,alternateNormalize(spoken)]);
-  // Also add version with hamza stripped entirely
-  c.add(s.replace(/\u0621/g,''));
-  if(s.startsWith('\u0627\u0644')&&s.length>3){c.add(s.slice(2));c.add('\u0644'+s.slice(2));}
-  if(s.startsWith('\u0648\u0627\u0644')&&s.length>4){c.add(s.slice(3));c.add('\u0644'+s.slice(3));}
-  if(s==='\u0627\u0644\u0627'){c.add('\u0644\u0627');c.add('\u0627\u0646');}
-  const C='\u0628\u062A\u062B\u062C\u062D\u062E\u062F\u0630\u0631\u0632\u0633\u0634\u0635\u0636\u0637\u0638\u0639\u063A\u0641\u0642\u0643\u0644\u0645\u0646\u0647\u0648\u064A';
-  if(s.length>=4&&C.includes(s[0]))c.add('\u0627'+s);
-  if(s.length>=4&&s[0]==='\u0627'&&C.includes(s[1]||''))c.add(s.slice(1));
-  if(s.endsWith('\u0627')&&s.length>=3)c.add(s+'\u0621');
-  if(s.endsWith('\u0621')&&s.length>=3)c.add(s.slice(0,-1));
-  if(s.endsWith('\u0645')&&s.length>=3){c.add(s.slice(0,-1));c.add(s.slice(0,-1)+'\u0646');}
-  if(s.endsWith('\u064A\u0646'))c.add(s.slice(0,-2)+'\u0648\u0646');
-  if(s.endsWith('\u0648\u0646'))c.add(s.slice(0,-2)+'\u064A\u0646');
-  if(s.startsWith('\u0648')&&s.length>=3)c.add('\u0639'+s.slice(1));
-  if(s.startsWith('\u0639')&&s.length>=3)c.add('\u0648'+s.slice(1));
-  // Safari sometimes prefixes/suffixes differently
-  if(s.length>=3){
-    c.add(s+'\u0627'); // add trailing alef
-    c.add(s+'\u0647'); // add trailing ha
-    if(s.endsWith('\u0647'))c.add(s.slice(0,-1)); // remove trailing ha
-    if(s.endsWith('\u0627'))c.add(s.slice(0,-1)); // remove trailing alef
-  }
-  return [...c].filter(Boolean);
-}
-const LETTER_NAMES={'\u0646\u0648\u0646':'\u0646','\u0642\u0627\u0641':'\u0642','\u0635\u0627\u062F':'\u0635','\u0633\u064A\u0646':'\u0633','\u0645\u064A\u0645':'\u0645','\u0644\u0627\u0645':'\u0644','\u0643\u0627\u0641':'\u0643','\u0639\u064A\u0646':'\u0639','\u0637\u0627\u0621':'\u0637','\u062D\u0627\u0621':'\u062D','\u064A\u0627\u0621':'\u064A','\u0647\u0627\u0621':'\u0647','\u0646\u0646':'\u0646','\u0642\u0641':'\u0642'};
-// Browser/platform detection (needed early for threshold tuning)
-const _isMobileEarly = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-const _isSafariEarly = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || (navigator.userAgent.includes('AppleWebKit') && !navigator.userAgent.includes('Chrome'));
-const MATCH_THRESHOLD = _isSafariEarly ? 0.42 : 0.50;
-
-function wordSim(spokenRaw,refNorm){
-  if(!refNorm)return 0;
-  const refAlt=refNorm.replace(/\u0621/g,'');
-  if(refAlt!==refNorm){const s=Math.max(...spokenCandidates(spokenRaw).map(c=>simNorm(c,refAlt)));if(s>=MATCH_THRESHOLD)return s;}
-  if(refNorm.length>=3&&refNorm[0]==='\u0627'){const rna=refNorm.slice(1);const s=Math.max(...spokenCandidates(spokenRaw).map(c=>simNorm(c,rna)));if(s>=MATCH_THRESHOLD)return s*0.95;}
-  if(refNorm.length<=2){const cands=spokenCandidates(spokenRaw);for(const c of cands){if(c===refNorm)return 1.0;if(c.length<=3&&c[0]===refNorm[0])return 0.85;if(c.includes(refNorm)||refNorm.includes(c))return 0.80;}const best=Math.max(...cands.map(c=>simNorm(c,refNorm)));return best>0.5?Math.max(0.75,best):best;}
-  if(refNorm.length===1){for(const c of spokenCandidates(spokenRaw)){if(c===refNorm||LETTER_NAMES[c]===refNorm||c[0]===refNorm[0])return 0.95;}return 0;}
-  if(refNorm.length<=4){const sn=normalizeArabic(spokenRaw);if(LETTER_NAMES[sn]&&normalizeArabic(LETTER_NAMES[sn])===refNorm)return 1;if(sn[0]===refNorm[0]&&sn.length<=refNorm.length*3){const base=Math.max(...spokenCandidates(spokenRaw).map(c=>simNorm(c,refNorm)));return Math.max(0.78,base);}}
-  return Math.max(...spokenCandidates(spokenRaw).map(c=>simNorm(c,refNorm)));
-}
-
 // ACUAN EJAAN
 // ════════════════════════════════════════════════════════════
 //  PENILAIAN BACAAN
@@ -1869,6 +1798,7 @@ function spokenTokens(tokens) {
 }
 // Cocokkan seluruh ucapan dengan kata-kata acuan sekaligus.
 // starts = posisi awal yang wajar. Hasil: [{type:'match'|'skip', ref, sim}]
+const ALIGN_BEAM = 5;
 function alignReading(tokens, words, starts) {
   const from=Math.min(...starts.keys());
   const to=Math.min(words.length, Math.max(...starts.keys())+tokens.length+8);
@@ -1877,8 +1807,11 @@ function alignReading(tokens, words, starts) {
   const back=Array.from({length:m+1},()=>new Array(n+1).fill(null));
   for (const [idx,cost] of starts) best[0][idx-from]=-cost;
   const relax=(i,j,score,step)=>{ if(score>best[i][j]){best[i][j]=score;back[i][j]=step;} };
-  for (let i=0;i<=m;i++) for (let j=0;j<=n;j++) {
-    const cur=best[i][j]; if(cur<-1e8) continue;
+  for (let i=0;i<=m;i++) {
+   // Jalur yang sudah tertinggal jauh tidak akan menang: lewati supaya ringan di HP
+   const floor=Math.max(...best[i])-ALIGN_BEAM;
+   for (let j=0;j<=n;j++) {
+    const cur=best[i][j]; if(cur<floor) continue;
     const w=words[from+j];
     if (j<n) relax(i,j+1,cur-(w.len<=3?0.55:0.75),{di:0,dj:1});
     if (i<m) {
@@ -1890,17 +1823,18 @@ function alignReading(tokens, words, starts) {
       const sim=refSim(tokens[i],w,known);
       relax(i+1,j+1,cur+2*sim-1,{di:1,dj:1,sim});
       const maxJoin=w.isLetters?5:3;
-      for (let k=2;k<=maxJoin&&i+k<=m;k++) {
+      for (let k=2;(sim<SIM_OK||w.isLetters)&&k<=maxJoin&&i+k<=m;k++) {
         const joined=tokens.slice(i,i+k).join('');
         if (joined.length>w.maxLen*1.7+2) break;
         const s=Math.max(0,...w.forms.map(f=>canonSim(joined,f)));
         if (s>=(w.isLetters?0.5:SIM_OK)) relax(i+k,j+1,cur+2*s-1.1,{di:k,dj:1,sim:w.isLetters?1:s});
       }
-      if (j+1<n&&!tooDifferent(tokens[i].length,w.len+words[from+j+1].len)) {
+      if (sim<SIM_OK&&j+1<n&&!tooDifferent(tokens[i].length,w.len+words[from+j+1].len)) {
         const s=Math.max(...w.forms.flatMap(f=>words[from+j+1].forms.map(g=>canonSim(tokens[i],f+g))));
         if (s>=0.92) relax(i+1,j+2,cur+2*(2*s-1)-0.1,{di:1,dj:2,sim:s});
       }
     }
+   }
   }
   let j=0; for (let k=1;k<=n;k++) if (best[m][k]>best[m][j]) j=k;
   const score=best[m][j], ops=[];
@@ -1938,21 +1872,6 @@ function stripOpening(tokens, next) {
 }
 // AKHIR ACUAN EJAAN
 
-function dtwScore(spokenArr,refArr){
-  const m=spokenArr.length,n=refArr.length; if(!m||!n)return 0;
-  const INF=-1e9;
-  const dp=Array.from({length:m+1},()=>new Float32Array(n+1).fill(INF));
-  dp[0][0]=0;
-  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){
-    const ws=wordSim(spokenArr[i-1],refArr[j-1]);
-    const best=Math.max(dp[i-1][j-1],dp[i-1][j]-0.30,dp[i][j-1]-0.30);
-    if(best>INF/2)dp[i][j]=best+ws;
-  }
-  let best=INF;
-  for(let j=1;j<=n;j++)if(dp[m][j]>best)best=dp[m][j];
-  return best>INF/2?best/m:0;
-}
-
 // ════════════════════════════════════════════════════════════
 //  CEK HAFALAN STATE
 // ════════════════════════════════════════════════════════════
@@ -1987,7 +1906,7 @@ let _lastSoundTime = 0;
 // Debounce keeps two beeps from physically overlapping in audio output.
 // Beep durations after this rewrite: correct ~170ms (two tones), wrong ~200ms.
 // Mobile slightly longer to avoid audio glitches on slower processors.
-const _SOUND_DEBOUNCE = _isMobileEarly ? 220 : 180;
+const _SOUND_DEBOUNCE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 220 : 180;
 
 function playCorrectSound(){
   const now = Date.now();
@@ -2773,6 +2692,8 @@ function stopAudioPlayer(){
 // ════════════════════════════════════════════════════════════
 let sambungActive = false;
 let sambungWaitingForUser = false;
+let sambungSpoken = [];          // bacaan yang sudah tertangkap untuk soal ini, termasuk sebelum jeda napas
+let sambungResumeTimer = null;
 let sambungRec = null;
 let sambungRecRunning = false;
 let sambungBuffer = [];
@@ -3125,6 +3046,7 @@ async function nextSambung() {
   if (capAr)  { capAr.textContent = '—'; capAr.style.color = 'var(--muted2)'; }
   // KUNCI: reset buffer setiap soal baru
   sambungBuffer = [];
+  sambungSpoken = [];
   clearTimeout(sambungSilenceTimeout);
   sambungSilenceTimeout = null;
 
@@ -3236,6 +3158,7 @@ function replaySambungAudio() {
   cancelSambungCountdown();
   stopSambungRec();
   sambungWaitingForUser = false;
+  sambungSpoken = [];
   setDotSambung('', '🔊 Memutar ulang...');
   document.getElementById('sambungMicBtn').disabled = true;
   playSambungAudio(sambungPromptSurah, sambungPromptAyahN, () => {
@@ -3255,7 +3178,7 @@ function toggleSambungRec() {
   if (sambungRecRunning) {
     // User klik stop — langsung proses
     stopSambungRec();
-    processSambungBuffer();
+    processSambungBuffer(true);
   } else {
     // User klik start — mulai mic
     startSambungRec();
@@ -3273,20 +3196,21 @@ function startSambungRec() {
 
   if (sambungRec) { try { sambungRec.abort(); } catch(e) {} sambungRec = null; }
 
-  sambungRec = new SR();
+  const r = sambungRec = new SR();
   sambungRec.lang = 'ar-SA';
   // NON-continuous di mobile: hindari duplikasi hasil dari Chrome mobile
   sambungRec.continuous = false;
   sambungRec.interimResults = true;
-  sambungRec.maxAlternatives = 1;
+  sambungRec.maxAlternatives = 3;
 
   let sessionHasFinal = false; // track apakah sesi ini sudah dapat final
+  let lastInterim = '', failed = false;
 
   sambungRec.onresult = (e) => {
-    if (!sambungWaitingForUser) return;
+    if (!sambungWaitingForUser || sambungRec !== r) return;
     let finalText = '', interimText = '';
     for (let i = 0; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalText += e.results[i][0].transcript + ' ';
+      if (e.results[i].isFinal) finalText += pickSambungAlternative(e.results[i]) + ' ';
       else interimText += e.results[i][0].transcript;
     }
 
@@ -3294,6 +3218,7 @@ function startSambungRec() {
     const capAr  = document.getElementById('sambung-captured-ar');
 
     if (interimText && !sessionHasFinal) {
+      lastInterim = interimText;
       // Tampilkan interim di captured box (warna oranye)
       if (capRow && capAr) {
         capRow.style.display = 'block';
@@ -3313,22 +3238,29 @@ function startSambungRec() {
       }
       clearTimeout(sambungSilenceTimeout);
       // Jeda 20ms sebelum proses feedback
-      sambungSilenceTimeout = setTimeout(processSambungBuffer, 20);
+      sambungSilenceTimeout = setTimeout(() => processSambungBuffer(false), 20);
     }
   };
 
   sambungRec.onend = () => {
+    if (sambungRec !== r) return; // sudah dihentikan atau diganti
     sambungRecRunning = false;
     const _mic=document.getElementById('sambungMicBtn');_mic.classList.remove('live');_mic.setAttribute('aria-pressed','false');_mic.setAttribute('aria-label','Mulai rekam jawaban');
     // Hanya restart jika masih menunggu final (belum dapat hasil sama sekali)
     // Tapi TIDAK restart setelah dapat final — user harus klik manual untuk soal berikutnya
-    if (sambungActive && sambungWaitingForUser && !sessionHasFinal && !sambungSilenceTimeout) {
+    if (sambungActive && sambungWaitingForUser && !sessionHasFinal && !sambungSilenceTimeout && !failed) {
+      // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
+      if (lastInterim.trim()) { sambungBuffer.push(lastInterim.trim()); processSambungBuffer(false); return; }
+      // Sudah baca sebagian lalu diam: nilai yang sudah dibaca
+      if (sambungSpoken.length) { processSambungBuffer(true); return; }
       // Tidak auto restart — beri status agar user tahu perlu tap lagi
       setDotSambung('rec', '🎙 Tap mic untuk mencoba lagi');
     }
   };
 
   sambungRec.onerror = (e) => {
+    if (sambungRec !== r) return;
+    failed = e.error !== 'no-speech' && e.error !== 'aborted';
     sambungRecRunning = false;
     const _mic=document.getElementById('sambungMicBtn');_mic.classList.remove('live');_mic.setAttribute('aria-pressed','false');_mic.setAttribute('aria-label','Mulai rekam jawaban');
     if (e.error === 'not-allowed') { showToast('❌ Izinkan mikrofon'); stopSambungMode(); }
@@ -3354,6 +3286,7 @@ function startSambungRec() {
 function stopSambungRec() {
   if (sambungRec) { try { sambungRec.abort(); } catch(e) {} sambungRec = null; }
   sambungRecRunning = false;
+  clearTimeout(sambungResumeTimer);
   clearTimeout(sambungSilenceTimeout);
   sambungSilenceTimeout = null;
   const micBtn = document.getElementById('sambungMicBtn');
@@ -3362,7 +3295,8 @@ function stopSambungRec() {
   micBtn.setAttribute('aria-label', 'Mulai rekam jawaban');
 }
 
-function processSambungBuffer() {
+// finished = user sudah selesai membaca (tap mic atau diam), bukan sekadar jeda napas
+function processSambungBuffer(finished) {
   clearTimeout(sambungSilenceTimeout);
   sambungSilenceTimeout = null;
   if (!sambungWaitingForUser) return; // guard double-call
@@ -3370,10 +3304,10 @@ function processSambungBuffer() {
   sambungWaitingForUser = false;
   if (!sambungActive) return;
 
-  const spokenRaw = sambungBuffer.join(' ').trim();
+  sambungSpoken.push(...spokenTokens(sambungBuffer.join(' ').split(/\s+/)));
   sambungBuffer = [];
 
-  if (!spokenRaw) {
+  if (!sambungSpoken.length) {
     setDotSambung('warn', '⚠️ Tidak ada bacaan terdeteksi');
     // Tidak auto restart — user tap mic sendiri
     sambungWaitingForUser = true;
@@ -3381,72 +3315,122 @@ function processSambungBuffer() {
     return;
   }
 
-  const data = SURAHS[sambungTargetSurah];
-  const targetAyah = data?.ayahs.find(a => a.n === sambungTargetAyahN);
-  if (!targetAyah) return;
+  const surah = SURAHS[sambungTargetSurah];
+  const targetIdx = surah ? surah.ayahs.findIndex(a => a.n === sambungTargetAyahN) : -1;
+  if (targetIdx < 0) return;
 
-  const result = validateSambung(spokenRaw, targetAyah.words);
-  showSambungResult(result, targetAyah.words);
-}
-
-function validateSambung(spokenRaw, refWords) {
-  const spokenTokens = spokenRaw.trim().split(/\s+/).filter(Boolean);
-  if (!spokenTokens.length) return { ok: false, score: 0, detail: 'Tidak ada bacaan' };
-
-  const WORD_THRESHOLD = 0.58;
-  const BIGRAM_THRESHOLD = 0.62;
-  const refNorms = refWords.map(w => normalizeArabic(w));
-
-  let bestScore = 0, bestMatched = 0;
-  const maxStartOffset = Math.min(3, spokenTokens.length - 1);
-
-  for (let startOffset = 0; startOffset <= maxStartOffset; startOffset++) {
-    let matched = 0, si = startOffset;
-    for (let wi = 0; wi < refNorms.length && si < spokenTokens.length; wi++) {
-      if (wi + 1 < refNorms.length) {
-        const bg = refNorms[wi] + refNorms[wi + 1];
-        const bgScores = [simNorm(normalizeArabic(spokenTokens[si]), bg), ...spokenCandidates(spokenTokens[si]).map(c => simNorm(c, bg))];
-        if (Math.max(...bgScores) >= BIGRAM_THRESHOLD) { matched += 2; si++; wi++; continue; }
-      }
-      const ws = wordSim(spokenTokens[si], refNorms[wi]);
-      if (ws >= WORD_THRESHOLD) { matched++; si++; }
-      else {
-        if (wi + 1 < refNorms.length) { const wsN = wordSim(spokenTokens[si], refNorms[wi+1]); if (wsN >= WORD_THRESHOLD) { matched += 1; wi++; matched++; si++; continue; } }
-        if (si + 1 < spokenTokens.length) { const wsS = wordSim(spokenTokens[si+1], refNorms[wi]); if (wsS >= WORD_THRESHOLD) { matched++; si += 2; continue; } }
-        if (matched > 0) continue; break;
-      }
-    }
-    const score = matched / refNorms.length;
-    if (score > bestScore) { bestScore = score; bestMatched = matched; }
+  const result = judgeSambung(sambungRefWords(surah), targetIdx, sambungSpoken, finished);
+  if (result.outcome === 'lanjut') {
+    sambungWaitingForUser = true;
+    const msg = result.read ? `Bagus, lanjutkan (${result.read}/${result.total} kata)` : 'Itu ayat soalnya. Baca lanjutannya';
+    setDotSambung('rec', '🎙 ' + msg);
+    sambungResumeTimer = setTimeout(() => {
+      if (sambungActive && sambungWaitingForUser && !sambungRecRunning) startSambungRec();
+    }, _SR_RESTART_DELAY);
+    return;
   }
-
-  const minPct = refWords.length <= 2 ? 0.80 : refWords.length <= 4 ? 0.65 : refWords.length <= 7 ? 0.50 : 0.40;
-  return { ok: bestScore >= minPct, score: bestScore, matched: bestMatched, total: refWords.length, detail: `${bestMatched}/${refWords.length} kata cocok` };
+  sambungSpoken = [];
+  showSambungResult(result, surah.ayahs[targetIdx].words);
 }
+
+const sambungRefCache = new Map();
+function sambungRefWords(surah) {
+  let words = sambungRefCache.get(surah);
+  if (!words) {
+    words = surah.ayahs.flatMap((a, ayahIndex) => a.words.map((ref, wordIndexInAyah) => ({ ref, ayahIndex, wordIndexInAyah, ayahN: a.n })));
+    prepareRefWords(words, surah.num);
+    sambungRefCache.set(surah, words);
+  }
+  return words;
+}
+function pickSambungAlternative(res) {
+  const alts = [];
+  for (let a = 0; a < res.length; a++) if (res[a].transcript.trim()) alts.push(res[a].transcript.trim());
+  const surah = SURAHS[sambungTargetSurah];
+  const targetIdx = surah ? surah.ayahs.findIndex(a => a.n === sambungTargetAyahN) : -1;
+  if (alts.length < 2 || targetIdx < 0) return alts[0] || '';
+  const words = sambungRefWords(surah);
+  let best = alts[0], bestScore = -Infinity;
+  for (const alt of alts) {
+    const { score } = judgeSambung(words, targetIdx, sambungSpoken.concat(spokenTokens(alt.split(/\s+/))), false);
+    if (score > bestScore + 0.01) { bestScore = score; best = alt; }
+  }
+  return best;
+}
+
+// Nilai jawaban: 'benar' | 'hampir' (ayatnya benar, ada kata yang salah/terlewat)
+// | 'belum' | 'lanjut' (benar sejauh ini, tapi ayatnya belum selesai)
+function judgeSambung(words, targetIdx, tokens, finished) {
+  const first = words.findIndex(w => w.ayahIndex === targetIdx);
+  let last = first; while (words[last + 1]?.ayahIndex === targetIdx) last++;
+  const total = last - first + 1;
+  const spoken = stripOpening(tokens, words.slice(first, first + 2));
+  if (!spoken.length) return { outcome: finished ? 'belum' : 'lanjut', read: 0, total, marks: [], score: 0 };
+
+  // Boleh mengulang ayat soalnya dulu
+  const starts = new Map([[first, 0]]);
+  const prev = words.findIndex(w => w.ayahIndex === targetIdx - 1);
+  if (prev >= 0 && prev < first) starts.set(prev, 0.3);
+
+  const { score, verdicts, end } = judgeReading(spoken, words, starts);
+  const marks = Array(total).fill('missing');
+  verdicts.forEach(v => { if (v.ref >= first && v.ref <= last) marks[v.ref - first] = v.verdict; });
+  const read = Math.max(0, Math.min(end, last + 1) - first);
+  const count = m => marks.filter(x => x === m).length;
+  const ok = count('ok'), unsure = count('unsure'), wrong = count('wrong');
+  const base = { read, total, marks, score };
+
+  if (read === 0) {
+    const repeatedPrompt = verdicts.filter(v => v.verdict === 'ok').length >= verdicts.length / 2;
+    return { ...base, outcome: !finished && repeatedPrompt ? 'lanjut' : 'belum' };
+  }
+  if (ok < read / 2) return { ...base, outcome: 'belum' };
+  if (read < total && !finished && !wrong) return { ...base, outcome: 'lanjut' };
+  if (!wrong && read === total && unsure <= Math.max(1, total * 0.25)) return { ...base, outcome: 'benar' };
+  return { ...base, outcome: !wrong || ok >= total / 2 ? 'hampir' : 'belum' };
+}
+// AKHIR PENILAIAN SAMBUNG
 
 function showSambungResult(result, refWords) {
   const resultEl = document.getElementById('sambung-result-ar');
+  const nextBtn = document.getElementById('sambung-next-btn');
+  const flagged = result.marks.filter(m => m !== 'ok').length;
+  if (resultEl) {
+    resultEl.style.display = 'block';
+    resultEl.className = 'sambung-result-ar ' + ({ benar: 'correct', hampir: 'near' }[result.outcome] || 'wrong');
+    resultEl.textContent = result.outcome === 'belum' ? 'Jawaban: ' + refWords.join(' ') : '';
+    if (result.outcome !== 'belum') refWords.forEach((word, i) => {
+      const span = document.createElement('span');
+      span.className = 'sambung-word ' + result.marks[i];
+      span.textContent = word;
+      resultEl.append(span, ' ');
+    });
+  }
 
-  if (result.ok) {
+  if (result.outcome === 'benar') {
     sambungScoreOk++;
     document.getElementById('sambung-score-ok').textContent = sambungScoreOk;
-    if (resultEl) { resultEl.style.display = 'block'; resultEl.textContent = refWords.join(' '); resultEl.className = 'sambung-result-ar correct'; }
-    setDotSambung('ok', '✅ Masyaa Allah! ' + result.detail);
+    setDotSambung('ok', flagged ? '✅ Masyaa Allah! Kata kuning kurang jelas, cek lagi ya' : '✅ Masyaa Allah!');
     playCorrectSound();
-    const nextBtn = document.getElementById('sambung-next-btn');
+    if (nextBtn) nextBtn.style.display = 'flex';
+    return;
+  }
+
+  playWrongSound();
+  let retryText;
+  if (result.outcome === 'hampir') {
+    // Ayatnya sudah benar: tidak dihitung salah, boleh diulang atau lanjut
+    retryText = result.read < result.total && !result.marks.includes('wrong')
+      ? `Hampir! Baru ${result.read} dari ${result.total} kata. Tap mic untuk mengulang`
+      : `Hampir! Cek ${flagged} kata yang ditandai, lalu tap mic untuk mengulang`;
     if (nextBtn) nextBtn.style.display = 'flex';
   } else {
     sambungScoreErr++;
     document.getElementById('sambung-score-err').textContent = sambungScoreErr;
-    if (resultEl) { resultEl.style.display = 'block'; resultEl.textContent = 'Jawaban: ' + refWords.join(' '); resultEl.className = 'sambung-result-ar wrong'; }
-    setDotSambung('warn', '❌ Kurang tepat — ' + result.detail);
-    playWrongSound();
-    setTimeout(() => {
-      if (!sambungActive) return;
-      sambungWaitingForUser = true;
-      setDotSambung('rec', '🎙 Tap mic untuk coba lagi!');
-    }, 1200);
+    retryText = '❌ Kurang tepat. Tap mic untuk coba lagi';
   }
+  setDotSambung('warn', retryText);
+  sambungWaitingForUser = true;
 }
 
 function startSambungCountdown(seconds) {
