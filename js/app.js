@@ -1144,7 +1144,7 @@ async function startRecording() {
     mediaRecorder = new MediaRecorder(stream);
     mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
     mediaRecorder.onstop = () => {
-      audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+      audioBlob = recordedBlob(mediaRecorder, audioChunks);
       if (audioObjectURL) URL.revokeObjectURL(audioObjectURL);
       audioObjectURL = URL.createObjectURL(audioBlob);
       playbackAudio = null; // jangan putar rekaman sebelumnya
@@ -1292,16 +1292,34 @@ function localDateStr(d = new Date()) {
 // ── Rekaman di Supabase Storage ──
 const AUDIO_BUCKET = 'setoran-audio';
 
+// Format rekaman tergantung browser: Chrome WebM, Safari/iPhone MP4.
+// Kalau labelnya salah, Safari menolak memutarnya.
+function recordedBlob(recorder, chunks) {
+  const type = recorder.mimeType || chunks[0]?.type || 'audio/webm';
+  return new Blob(chunks, { type: type.split(';')[0] });
+}
+
+// Rekaman iPhone lama tersimpan dengan label WebM. Kenali format aslinya dari isi file.
+async function withRealAudioType(blob) {
+  const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  const isMp4 = String.fromCharCode(...head.slice(4, 8)) === 'ftyp';
+  const isWebm = head[0] === 0x1A && head[1] === 0x45 && head[2] === 0xDF && head[3] === 0xA3;
+  return new Blob([blob], { type: isMp4 ? 'audio/mp4' : isWebm ? 'audio/webm' : blob.type });
+}
+
+// baseName tanpa ekstensi.
 // Supabase tidak melempar exception saat gagal, jadi error harus dicek manual.
-async function uploadSetoranAudio(fileName, blob) {
-  const { error } = await sbClient.storage.from(AUDIO_BUCKET).upload(fileName, blob, { contentType: 'audio/webm' });
+async function uploadSetoranAudio(baseName, blob) {
+  const contentType = blob.type || 'audio/webm';
+  const fileName = `${baseName}.${contentType === 'audio/mp4' ? 'm4a' : 'webm'}`;
+  const { error } = await sbClient.storage.from(AUDIO_BUCKET).upload(fileName, blob, { contentType });
   if (error) throw error;
   return sbClient.storage.from(AUDIO_BUCKET).getPublicUrl(fileName).data.publicUrl;
 }
 
 // Upload rekaman lalu simpan barisnya. Melempar error kalau salah satunya gagal.
 async function saveSetoranToCloud(row, blob) {
-  const audioUrl = await uploadSetoranAudio(`${currentUser.id}/${Date.now()}.webm`, blob);
+  const audioUrl = await uploadSetoranAudio(`${currentUser.id}/${Date.now()}`, blob);
   const { error } = await sbClient.from('setoran').insert({ ...row, user_id: currentUser.id, audio_url: audioUrl });
   if (error) {
     await deleteAudioFiles([audioUrl]); // jangan tinggalkan file tanpa pemilik
@@ -1326,6 +1344,7 @@ async function signRecordingPlayers(players) {
     const path = ownAudioPath(el.dataset.recUrl);
     if (sbClient && path) own.push({ el, path });
     else el.src = el.dataset.recUrl; // rekaman lokal (blob:) atau belum login
+    if (el.dataset.recUrl.startsWith('blob:')) replaceIfLocalRecordingGone(el);
     el.onerror = () => retryRecordingPlayer(el);
   });
   if (!own.length) return;
@@ -1344,12 +1363,32 @@ async function signRecordingPlayers(players) {
   });
 }
 
-// Link bisa kedaluwarsa kalau halaman dibiarkan terbuka: minta link baru lalu putar lagi.
+// Rekaman tanpa login cuma ada di memori, jadi hilang setelah halaman di-refresh.
+async function replaceIfLocalRecordingGone(el) {
+  try {
+    await fetch(el.dataset.recUrl);
+  } catch (e) {
+    const note = document.createElement('div');
+    note.className = 'hk-rec-no-audio';
+    note.textContent = currentUser ? 'Rekaman tidak tersedia' : 'Rekaman tidak tersimpan. Masuk dulu supaya rekaman berikutnya bisa diputar lagi.';
+    el.replaceWith(note);
+  }
+}
+
+// Gagal diputar: link kedaluwarsa atau label formatnya salah.
+// Ambil filenya langsung, betulkan labelnya, lalu putar lagi.
 async function retryRecordingPlayer(el) {
   const now = Date.now();
   if (!ownAudioPath(el.dataset.recUrl) || now - Number(el.dataset.retriedAt || 0) < 10000) return;
   el.dataset.retriedAt = now;
-  await signRecordingPlayers([el]);
+  try {
+    const { data, error } = await sbClient.storage.from(AUDIO_BUCKET).download(ownAudioPath(el.dataset.recUrl));
+    if (error) throw error;
+    el.src = URL.createObjectURL(await withRealAudioType(data));
+  } catch (e) {
+    console.warn('Rekaman gagal dimuat ulang:', e);
+    await signRecordingPlayers([el]);
+  }
   el.play().catch(() => {});
 }
 
@@ -3900,7 +3939,7 @@ async function startHkRec() {
     hkRecState.recorder = new MediaRecorder(stream);
     hkRecState.recorder.ondataavailable = e => { if (e.data.size > 0) hkRecState.chunks.push(e.data); };
     hkRecState.recorder.onstop = () => {
-      hkRecState.blob = new Blob(hkRecState.chunks, { type: 'audio/webm' });
+      hkRecState.blob = recordedBlob(hkRecState.recorder, hkRecState.chunks);
       if (hkRecState.objectUrl) URL.revokeObjectURL(hkRecState.objectUrl);
       hkRecState.objectUrl = URL.createObjectURL(hkRecState.blob);
       hkRecState.playback = null; // jangan putar rekaman sebelumnya
@@ -4029,7 +4068,7 @@ async function saveHkRecording() {
   let audioUrl = hkRecState.objectUrl || null;
   if (sbClient && currentUser && hkRecState.blob) {
     try {
-      audioUrl = await uploadSetoranAudio(`${currentUser.id}/hk_${surahNum}_${Date.now()}.webm`, hkRecState.blob);
+      audioUrl = await uploadSetoranAudio(`${currentUser.id}/hk_${surahNum}_${Date.now()}`, hkRecState.blob);
     } catch (e) {
       console.error('saveHkRecording:', e);
       showToast('❌ Gagal menyimpan. Rekaman masih ada, coba lagi');
@@ -4059,7 +4098,9 @@ async function saveHkRecording() {
 
   // Close modal
   document.getElementById('hk-rec-modal').classList.remove('open');
-  showToast(`✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`);
+  showToast(currentUser
+    ? `✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`
+    : `✅ Ayat ${from}–${to} tercatat. Masuk supaya rekamannya ikut tersimpan`);
   playCorrectSound();
 }
 
