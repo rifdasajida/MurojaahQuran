@@ -180,90 +180,7 @@
   </div>
 
   <!-- ══ PAGE: CEK HAFALAN ══ -->
-  <div class="page" id="page-hafalan">
-    <div class="hafalan-page">
-
-      <!-- Top controls -->
-      <div class="hafalan-top">
-        <!-- Mode Toggle — FIRST -->
-        <div style="display:flex;align-items:center;gap:8px">
-          <div class="mode-toggle-wrap" style="flex:1">
-            <button class="mode-toggle-btn active" id="mode-uji-btn" onclick="setMurojaahMode('uji')">
-              <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
-              Mode Murojaah
-            </button>
-            <button class="mode-toggle-btn" id="mode-baca-btn" onclick="setMurojaahMode('baca')">
-              <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              Mode Baca
-            </button>
-          </div>
-        </div>
-        <!-- Surah & Ayat selectors -->
-        <div class="hafalan-selectors">
-          <div>
-            <label class="field-label">Surah</label>
-            <select class="select-input" id="hafalanSurahSel" onchange="loadSurah()"></select>
-          </div>
-          <div>
-            <label class="field-label">Ayat</label>
-            <select class="select-input" id="hafalanAyatSel" onchange="syncStartAyat()" style="width:80px"></select>
-          </div>
-        </div>
-        <!-- Context wording -->
-        <div id="mode-context-text" style="font-size:11px;color:var(--muted);line-height:1.5;padding:2px 0">Yuk ulang hafalan kamu dengan klik tombol mic di bawah.</div>
-      </div>
-
-      <!-- Mushaf display -->
-      <div class="hafalan-mushaf" id="mushafBody">
-        <!-- Rendered by JS -->
-      </div>
-
-      <!-- Controls bottom — only visible in Mode Uji -->
-      <div class="hafalan-controls" id="hafalan-controls">
-        <div class="retry-banner" id="retryBanner">
-          <div class="retry-banner-header">
-            <span class="retry-banner-msg">Ada kesalahan:</span>
-            <span class="retry-word" id="retryWord">—</span>
-            <button class="retry-skip" onclick="skipWrongWord()">Lewati →</button>
-          </div>
-          <div class="retry-suggestion" id="retrySuggestion" style="display:none">
-            <div>
-              <div class="retry-suggestion-label">Kata yang benar</div>
-              <div class="retry-suggestion-ar" id="retrySuggestionAr">—</div>
-            </div>
-            <button class="retry-audio-btn" id="retryAudioBtn" onclick="playWrongWordAudio()" title="Dengarkan cara baca yang benar">
-              <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
-
-        <div class="status-row">
-          <div class="status-dot" id="statusDot"></div>
-          <div class="status-text" id="statusText">Siap</div>
-        </div>
-        <div id="capturedTextRow" style="display:none;background:rgba(45,155,111,0.06);border:1px solid rgba(45,155,111,0.15);border-radius:8px;padding:6px 10px;margin-bottom:8px;min-height:28px">
-          <span style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);display:block;margin-bottom:2px">Tertangkap mic:</span>
-          <span id="capturedTextAr" style="font-family:var(--font-ar);font-size:18px;direction:rtl;color:var(--accent-dark);display:block;min-height:24px;text-align:right">—</span>
-        </div>
-
-        <div class="controls-row">
-          <button class="btn-icon" onclick="resetSession()">
-            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-            Ulangi
-          </button>
-          <button class="mic-btn" id="btnMic" onclick="toggleSession()" aria-label="Mulai sesi murojaah" aria-pressed="false">
-            <svg aria-hidden="true" focusable="false" id="micIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-          </button>
-          <button class="btn-icon" onclick="skipForward()">
-            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><rect x="17" y="4" width="2.5" height="16" rx="1"/></svg>
-            Lewati
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div class="page" id="page-hafalan"><div class="page-body has-dock" id="murojaah-root"></div></div>
 
   <!-- ══ PAGE: AUDIO ══ -->
   <div class="page" id="page-audio"><div class="page-body has-dock" id="audio-root"></div></div>
@@ -490,6 +407,7 @@
 
 
 <!-- Layar malam satu layar penuh -->
+<div class="night-screen" id="murojaah-session" role="dialog" aria-modal="true" aria-label="Murojaah"></div>
 <div class="night-screen" id="audio-player" role="dialog" aria-modal="true" aria-label="Pemutar audio"></div>
 
 <!-- Lembar pilihan dari bawah (isi dari ui.js) -->
@@ -608,9 +526,10 @@
 </footer>
 
 <script src="./js/app.js?v=48"></script>
-<script src="./js/streak.js?v=2"></script>
+<script src="./js/streak.js?v=3"></script>
 <script src="./js/ui.js?v=1"></script>
 <script src="./js/hafalanku.js?v=1"></script>
 <script src="./js/audio.js?v=1"></script>
+<script src="./js/murojaah.js?v=1"></script>
 </body>
 </html>

@@ -155,7 +155,7 @@ document.getElementById('hafalanku-root').addEventListener('click', e => {
   else if ('add' in d) openAddHafalan();
   else if ('login' in d) openAuthModal();
   else if (d.record) openHkRecModal(+d.record);
-  else if (d.review) reviewSurah(+d.review);
+  else if (d.review) reviewSurah(+d.review); // murojaah.js
   else if (d.play) toggleRecordingPlay(button);
   else if (d.edit) openEditSetoranModal(hkDetailSurah, +d.edit);
   else if (d.delete) confirmDeleteSetoran(hkDetailSurah, +d.delete);
@@ -178,11 +178,4 @@ function openAddHafalan() {
     footer: '<button class="btn-secondary" data-other>Mulai surah lain</button>',
     onClick: d => { closePickSheet(); if (d.record) openHkRecModal(+d.record); else openAddSurahModal(); },
   });
-}
-
-// Buka Murojaah untuk surah ini
-function reviewSurah(n) {
-  document.getElementById('hafalanSurahSel').value = n;
-  loadSurah();
-  startMurojaah();
 }

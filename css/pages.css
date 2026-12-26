@@ -10,7 +10,7 @@
 .page-body h2, .sheet-head h2 { font-size: 20px; font-weight: 800; letter-spacing: -.4px; }
 .page-note { margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .page-note.empty { padding: 20px 0; }
-.warn-text { font-weight: 600; color: #805300; }
+.warn-text, .pick-row .warn-text { font-weight: 600; color: #805300; }
 .page-night { margin: 0 -16px; padding: 20px 16px 46px; color: #fff; background: linear-gradient(var(--night-1), var(--night-3)); }
 .page-night .page-note { color: var(--night-text); }
 .page-sheet { position: relative; margin: -24px -16px 0; padding: 14px 16px 0; border-radius: 24px 24px 0 0; background: var(--bg); }
@@ -174,19 +174,87 @@
 .play-progress u { border-radius: 9px; background: var(--light); transition: width .3s; }
 .player-controls { display: flex; align-items: center; justify-content: center; gap: 28px; margin-top: 16px; }
 
+/* ── Murojaah: halaman pilih ── */
+#murojaah-root, #sambung-root { padding-bottom: 180px; }
+.page-tabs { display: flex; margin-top: 14px; padding: 4px; border-radius: 99px; background: rgba(255,255,255,.12); }
+.page-tabs button { flex: 1; min-height: 44px; padding: 0 6px; border: 0; border-radius: 99px; background: none; color: #DCEFE4; font-size: 14px; font-weight: 700; }
+.page-tabs [aria-pressed=true] { background: #FFCF5C; color: #2E2000; }
+.page-tabs button:focus-visible { border-radius: 99px; }
+.pick-row > i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #B9C8C0; border-radius: 50%; color: transparent; }
+.pick-row[aria-pressed=true] > i { border-color: var(--accent); background: var(--accent); color: #fff; }
+.dock-info { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.dock-info p { flex: 1; min-width: 0; }
+.dock-info b { display: block; overflow: hidden; font-size: 16px; letter-spacing: -.3px; text-overflow: ellipsis; white-space: nowrap; }
+.dock-info span { font-size: 13px; color: var(--muted); }
+.dock-info button { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 16px; border: 1px solid var(--border); border-radius: 99px; background: #fff; color: var(--text); font-size: 14px; font-weight: 700; }
+.button-row.wide-right { grid-template-columns: 1fr 1.4fr; }
+.number-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; padding-bottom: 8px; }
+.number-grid button { min-height: 48px; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: var(--text); font-size: 15px; font-weight: 700; }
+.number-grid button[hidden] { display: none; }
+.number-grid [aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+/* ── Murojaah: layar bacaan ── */
+.mushaf { flex: 1; min-height: 0; padding: 4px 12px 32px; overflow-y: auto; scrollbar-width: none; }
+.mushaf .page-note { padding: 16px; text-align: center; color: var(--night-text); }
+.mushaf .bismillah { margin: 0 0 6px; padding: 0; border: 0; font-family: var(--font-ar); font-size: 26px; line-height: 2; text-align: center; color: var(--light); }
+.ayah-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 14px; border-radius: 18px; }
+.ayah-row > i { flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-top: 12px; border-radius: 50%; background: rgba(255,255,255,.12); color: #DCEFE4; font-size: 13px; font-weight: 700; font-style: normal; }
+.ayah-row > p { flex: 1; font-family: var(--font-ar); font-size: 27px; line-height: 2.1; text-align: right; }
+.mode-uji .ayah-row.current { background: rgba(255,255,255,.08); }
+.mode-uji .ayah-row.current > i { background: #FFCF5C; color: #2E2000; }
+.mode-uji .ayah-row > i { cursor: pointer; }
+.w { padding: 0 2px; border-radius: 8px; }
+.w.correct { color: #fff; }
+.current .w.correct { color: #FFE7AE; }
+.w.passed { opacity: .4; }
+.w.skipped { opacity: .6; }
+.w.unsure { color: #FFCF5C; text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 9px; }
+.w.wrong { background: #FAD9D5; color: #A3261E; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 9px; }
+.mode-uji :is(.w.idle, .w.cursor, .w.interim):not([data-peek]) { filter: blur(7px); opacity: .55; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.mode-uji :is(.w.cursor, .w.interim):not([data-peek]) { color: var(--light); opacity: 1; }
+.w.retry-cursor { color: var(--light); }
+.soft-btn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: rgba(255,255,255,.12); color: #fff; font-size: 14px; font-weight: 700; }
+.soft-btn:focus-visible, .dock-info button:focus-visible { border-radius: 99px; }
+.soft-btn[aria-pressed=true] { background: rgba(255,217,120,.22); color: var(--light); }
+.night-foot.raised { padding: 14px 20px calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--night-2); }
+.night-foot .btn-gold { margin-top: 12px; }
+.talk-row { display: grid; grid-template-columns: 1fr 72px 1fr; align-items: center; gap: 12px; margin-top: 14px; }
+.talk-row .soft-btn { min-height: 50px; padding: 0 8px; font-size: 15px; }
+.gold-round.live { background: #D9453C; color: #fff; box-shadow: 0 0 0 8px rgba(217,69,60,.2); }
+.gold-round:disabled { background: #3D6654; color: var(--night-text); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.compare > div { padding: 10px 14px 6px; border-radius: 16px; background: #F3F6F4; text-align: center; }
+.compare .right { background: #E3F5EA; }
+.compare small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.compare p { font-family: var(--font-ar); font-size: 26px; line-height: 1.9; }
+.compare .missed { padding: 12px 0; font: 600 14px/1.4 var(--font); }
+.mic-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; font-size: 13px; font-weight: 600; line-height: 1.45; text-align: center; color: var(--muted); }
+.mic-line u { width: 8px; height: 8px; border-radius: 50%; background: #C93A32; animation: mic-blink 1.2s infinite; }
+.mic-line + .btn-primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 8px; }
+@keyframes mic-blink { 50% { opacity: .25; } }
+.summary { margin-top: 12px; list-style: none; }
+.summary li { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--border); font-size: 15px; }
+.summary li:first-child { border: 0; }
+.summary span { flex: none; color: var(--muted); }
+.summary b { text-align: right; }
+
 /* ── Fokus keyboard ── */
 :is(.page-body, .pick-sheet, .night-screen) :is(.btn-primary, .btn-secondary, .btn-gold, .pill-btn):focus-visible { border-radius: 99px !important; }
 .page-body :focus-visible, .pick-sheet :focus-visible { outline: 3px solid #2F9E68; outline-offset: 2px; }
 .page-night :focus-visible, .night-screen :focus-visible { outline: 3px solid var(--light); outline-offset: 2px; }
-.surah-open:focus-visible { outline-offset: -3px; border-radius: 14px; }
+.surah-open:focus-visible, .pick-row:focus-visible { outline-offset: -3px; border-radius: 14px; }
 
 @media (max-height: 700px) {
   .empty-state { padding-top: 8px; }
   .empty-state img { width: 150px; margin-bottom: 14px; }
+  .ayah-row > p { font-size: 25px; line-height: 1.95; }
+  .compare p { font-size: 23px; line-height: 1.7; }
+  .result-sheet { padding: 16px 16px 14px; }
   .ayah-text { font-size: 27px; line-height: 1.95; }
   .ayah-text.big { font-size: 31px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sheet-card, .result-sheet { animation: none; }
   .play-progress u { transition: none; }
+  .mic-line u { animation: none; }
 }

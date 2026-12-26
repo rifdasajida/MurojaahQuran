@@ -107,10 +107,7 @@ function renderTargetCard() {
       isActiveToday() ? '' : `<div class="target-nudge"><span><b>${nudge}</b>Baca 1 ayat dari hafalan hari ini.</span><button onclick="startMurojaah()">Mulai</button></div>`}`;
 }
 
-function startMurojaah() {
-  if (murojaahMode !== 'uji') setMurojaahMode('uji');
-  navTo('hafalan');
-}
+function startMurojaah() { navTo('hafalan'); }
 
 // ── Layar penuh: buka, tutup, dan fokus ──
 let _streakReturnFocus = null;
