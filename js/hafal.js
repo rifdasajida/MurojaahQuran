@@ -262,7 +262,7 @@ function stopTake(take) {
 
 function listenTake(take) {
   const r = take.rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-  let lastFinal = -1, heard = false, problem = '';
+  let lastFinal = -1, heard = false, problem = '', startedAt, retry = false;
   r.lang = 'ar-SA';
   r.continuous = !_isMobile && !_isSafari; // hasil ganda di HP dan Safari kalau terus-menerus
   r.interimResults = true;
@@ -270,12 +270,12 @@ function listenTake(take) {
   // Baru persilakan membaca setelah mikrofonnya benar-benar menyala
   const ready = () => { if (take.rec === r && take.phase === 'wait') { take.phase = 'live'; renderLearning(); } };
   r.onaudiostart = ready;
-  r.onstart = () => setTimeout(ready, 1000); // kalau browsernya tidak memberi tahu lewat audiostart
+  r.onstart = () => { startedAt = Date.now(); setTimeout(ready, 1000); }; // kalau browsernya tidak memberi tahu lewat audiostart
   r.onresult = e => {
     if (take.rec !== r || !takeOn(take)) return;
     take.phase = 'live';
     heard = true;
-    take.quiet = 0;
+    take.quiet = take.fails = 0;
     take.interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i];
@@ -284,14 +284,18 @@ function listenTake(take) {
     }
     afterHeard(take);
   };
-  r.onerror = e => { if (take.rec === r) problem = speechErrorText(e.error) || problem; };
+  r.onerror = e => {
+    if (take.rec !== r || isSilence(e, startedAt)) return;
+    take.fails = (take.fails || 0) + 1;
+    if (speechErrorText(e.error) || take.fails >= SR_MAX_FAILURES) problem = speechFailText(e); else retry = true;
+  };
   r.onend = () => {
     if (take.rec !== r || !takeOn(take)) return;
     take.rec = null;
     // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
     if (take.interim.trim()) { hearFinal(take, [take.interim]); take.interim = ''; if (afterHeard(take)) return; }
     if (problem) { endTake(take, problem); return; }
-    if (!heard) {
+    if (!heard && !retry) {
       take.quiet++;
       // Di sebagian HP, merekam membuat pengenal suaranya tidak dapat suara: cek bacaan didahulukan
       if (take.recording && take.cursor === take.first) { stopTakeRecorder(take); take.recording = null; }

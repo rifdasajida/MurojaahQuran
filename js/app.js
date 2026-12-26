@@ -1787,12 +1787,26 @@ function speechErrorText(code){
     default: return null;
   }
 }
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+// Safari memakai kode "aborted" untuk hampir semua kegagalan, termasuk saat tidak ada suara.
+// startedAt = kapan mikrofonnya menyala: gagal setelah mendengarkan beberapa detik berarti cuma diam.
+const SR_QUIET_MS = 3000;
+const isSilence = (e, startedAt) => e.error === 'no-speech' ||
+  e.error === 'aborted' && (/no speech/i.test(e.message || '') || Date.now() - startedAt > SR_QUIET_MS);
+function speechFailText(e) {
+  const known = speechErrorText(e?.error);
+  if (known) return known;
+  const reason = (e?.message || e?.error || '').replace(/[<>&]/g, '').slice(0, 120);
+  const tip = IS_IOS ? 'Tutup aplikasinya sepenuhnya, lalu buka lagi. Kalau masih sama, coba lewat Safari.'
+    : 'Tutup aplikasi lain yang memakai mikrofon, lalu coba lagi.';
+  return `Suaramu tidak tertangkap. ${tip}${reason ? ` (${reason})` : ''}`;
+}
 const SR_MAX_FAILURES = 3;
 const SR_NOT_HEARD_MS = 8000;
 let srFailures = 0, srHeard = false, srNotHeardTimer = null, srNotHeard = false;
-function failSession(code){
+function failSession(e){
   stopSession();
-  setDot('', speechErrorText(code) || `Pengenalan suara berhenti${code ? ` (${code})` : ''}. Coba lagi.`);
+  setDot('', speechFailText(e));
 }
 function startRec(){
   try{ rec.start(); }
@@ -1861,6 +1875,7 @@ function createRec(){
   r._lastInterim='';
 
   r.onstart=()=>{
+    r._startedAt=Date.now();
     if(rec!==r)return;
     recRunning=true;
     if(!srNotHeard&&Date.now()-lastVerdictAt>VERDICT_SHOW_MS)setDot('rec','Mendengarkan bacaanmu…');
@@ -1951,8 +1966,13 @@ function createRec(){
   r.onerror=(e)=>{
     if(rec!==r||!sessionActive)return;
     recRunning=false;
-    if(e.error==='no-speech')return; // wajar, onend akan mulai lagi
-    if(speechErrorText(e.error)||++srFailures>=SR_MAX_FAILURES)failSession(e.error);
+    if(isSilence(e,r._startedAt)){
+      // Wajar, onend akan mulai lagi. Tapi di iOS 27 sesi berikutnya bisa tuli terus sampai aplikasinya
+      // ditutup (bugs.webkit.org/show_bug.cgi?id=321436), jadi jangan mendengarkan tanpa ujung.
+      if(IS_IOS&&++srFailures>=SR_MAX_FAILURES)failSession(e);
+      return;
+    }
+    if(speechErrorText(e.error)||++srFailures>=SR_MAX_FAILURES)failSession(e);
   };
   r.onend=()=>{
     if(rec!==r||!sessionActive)return; // sesi sudah dihentikan atau sudah diganti
