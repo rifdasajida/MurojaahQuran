@@ -607,60 +607,12 @@ body {
 }
 
 /* Setoran from Murojaah — floating banner */
-.setoran-float-banner {
-  background: linear-gradient(135deg, rgba(45,155,111,0.08), rgba(45,155,111,0.03));
-  border: 1.5px solid rgba(45,155,111,0.25);
-  border-radius: 14px;
-  padding: 12px 14px;
-  margin: 0 16px 8px;
-  display: none;
-  flex-direction: column;
-  gap: 10px;
-  animation: slideDown 0.3s ease;
-}
-.setoran-float-banner.show { display: flex; }
 @keyframes slideDown {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.setoran-toggle-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-}
-.setoran-toggle-label {
-  font-size: 12px; font-weight: 700; color: var(--accent-dark);
-  display: flex; align-items: center; gap: 6px;
-}
-.setoran-toggle-switch {
-  position: relative; width: 44px; height: 24px; cursor: pointer;
-}
-.setoran-toggle-switch input { display: none; }
-.setoran-toggle-track {
-  position: absolute; inset: 0; background: var(--border); border-radius: 12px;
-  transition: background 0.2s;
-}
-.setoran-toggle-switch input:checked + .setoran-toggle-track {
-  background: var(--accent);
-}
-.setoran-toggle-thumb {
-  position: absolute; top: 2px; left: 2px;
-  width: 20px; height: 20px; background: #fff;
-  border-radius: 50%; transition: transform 0.2s;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
-}
-.setoran-toggle-switch input:checked ~ .setoran-toggle-thumb {
-  transform: translateX(20px);
-}
 
 /* Rec mini inline */
-.btn-simpan-mini {
-  padding: 8px 16px; background: var(--accent); color: #fff;
-  border: none; border-radius: 10px; font-size: 12px; font-weight: 700;
-  cursor: pointer; font-family: var(--font); transition: all 0.2s;
-  box-shadow: 0 2px 8px rgba(45,155,111,0.25);
-  display: none;
-}
-.btn-simpan-mini:hover { background: var(--accent-h); }
-.btn-simpan-mini.show { display: flex; align-items: center; gap: 4px; }
 
 /* ══════════════════════════════════════════
    PAGE: AUDIO REPEAT
@@ -684,23 +636,9 @@ body {
 /* Empty state */
 
 /* Recording history per surah */
-.hk-rec-history { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
-.hk-rec-item {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--surface2); border-radius: 10px;
-  padding: 8px 12px; border: 1px solid var(--border);
-}
-.hk-rec-item-play {
-  width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
-  background: var(--accent); color: #fff; border: none; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  transition: all 0.15s;
-}
-.hk-rec-item-play:hover { background: var(--accent-h); transform: scale(1.05); }
 .hk-rec-item-info { flex: 1; min-width: 0; }
 .hk-rec-item-range { font-size: 12px; font-weight: 700; color: var(--text); }
 .hk-rec-item-date { font-size: 11px; color: var(--muted2); font-family: var(--font-mono); }
-.hk-rec-item-dur { font-size: 12px; color: var(--muted); font-family: var(--font-mono); flex-shrink: 0; }
 
 /* Setoran range selector inside expanded card */
 .hk-range-row {
@@ -721,20 +659,10 @@ body {
 .hk-range-input::-webkit-inner-spin-button { opacity: 0; }
 .hk-range-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
 .hk-range-sep { font-size: 12px; color: var(--muted2); font-weight: 600; }
-.hk-rec-start-btn {
-  padding: 8px 16px; background: var(--accent); color: #fff;
-  border: none; border-radius: 10px; font-size: 12px; font-weight: 700;
-  cursor: pointer; font-family: var(--font); transition: all 0.2s;
-  display: flex; align-items: center; gap: 5px;
-  box-shadow: 0 2px 8px rgba(45,155,111,0.25);
-}
-.hk-rec-start-btn:hover { background: var(--accent-h); }
 
 /* ══════════════════════════════════════════
    PAGE: SAMBUNG AYAT
 ══════════════════════════════════════════ */
-.score-ok { color: var(--ok); }
-.score-err { color: var(--err); }
 
 /* ══════════════════════════════════════════
    AUTH MODAL
@@ -842,38 +770,14 @@ body {
 
 /* Setor Tambah Hafalan button — match btn-primary sizing & weight */
 #btn-simpan-setoran, .btn-primary { font-weight: 700 !important; }
-.hk-rec-start-btn {
-  padding: 14px 24px !important;
-  font-size: 14px !important;
-  border-radius: 12px !important;
-  font-weight: 700 !important;
-  gap: 8px !important;
-  box-shadow: 0 4px 12px rgba(45,155,111,0.25) !important;
-}
 
 /* Progress ayat checked — pakai warna ijo lebih muda biar beda dari button */
-.ayah-cell.checked,
-.ayah-cell.checked-ayah,
-.progress-cell.checked {
-  background: #7BC894 !important;
-  color: #fff !important;
-  border-color: #7BC894 !important;
-}
 
 /* ── Dengarkan Ayat: redesigned form fields ── */
 
 /* Stepper for repeat count: [−]   5   [+]  */
 
 /* Status text — italic, centered */
-#audioStatus {
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted, #888);
-  margin-bottom: 12px;
-  font-style: italic;
-  line-height: 1.5;
-  padding: 0 8px;
-}
 
 /* ── Sambung Ayat: score chips inline in header ── */
 
@@ -1053,23 +957,6 @@ a:focus:not(:focus-visible) {
 }
 
 /* "Lihat Semua" button in rec history header */
-.hk-rec-view-all {
-  background: none;
-  border: none;
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.hk-rec-view-all:hover { background: var(--accent-glow, rgba(45,106,79,0.08)); }
 
 /* Empty state for all-recordings modal */
 .hk-rec-empty {

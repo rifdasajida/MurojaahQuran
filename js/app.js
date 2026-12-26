@@ -2989,7 +2989,7 @@ function renderAllRecordingsList(surahNum) {
         <div class="hk-rec-item-row">
           <div class="hk-rec-item-info">
             <div class="hk-rec-item-range">Ayat ${r.from}–${r.to}</div>
-            <div class="hk-rec-item-date">${r.date || '—'} · ${r.duration || 0}s</div>
+            <div class="hk-rec-item-date">${shortDate(r.date)}, ${durationText(r.duration)}</div>
           </div>
           <div class="hk-rec-item-actions">
             <button class="hk-rec-action-btn" onclick="openEditSetoranModal(${surahNum},${idx})" aria-label="Edit rentang ayat" title="Edit ayat">

@@ -41,12 +41,10 @@
 .btn-secondary { min-height: 48px; border: 0; border-radius: 99px; font-size: 15px; font-weight: 700; background: var(--accent-soft); color: var(--accent-dark); }
 .btn-secondary:hover, .btn-secondary:active { background: #CBEFD9; }
 
-.card, .cal-card, .quote-card, .audio-player-card, .sambung-prompt-card, .sambung-controls, .hafalanku-panel { border: 0; border-radius: 20px; box-shadow: var(--card-shadow); }
+.card,
+.cal-card,
+.quote-card { border: 0; border-radius: 20px; box-shadow: var(--card-shadow); }
 .select-input { min-height: 48px; border: 1px solid var(--border); border-radius: 14px; font-size: 15px; font-weight: 600; background-color: #fff; }
-.mode-toggle-wrap { padding: 4px; border: 0; border-radius: 99px; background: var(--surface2); }
-.mode-toggle-btn { min-height: 42px; border-radius: 99px; font-weight: 700; color: var(--muted); }
-.mode-toggle-btn.active { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(20,50,35,.14); }
-.mic-btn { box-shadow: 0 4px 14px rgba(12,74,49,.28); }
 .modal-sheet { border-radius: 28px 28px 0 0; }
 .modal-handle { width: 44px; height: 5px; background: #D3DED8; }
 
