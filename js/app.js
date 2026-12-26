@@ -375,7 +375,7 @@ function showConfirm(opts = {}) {
 // ════════════════════════════════════════════════════════════
 // Hapus data milik user dari perangkat ini (logout / ganti akun)
 function clearLocalUserData() {
-  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_logged_in_marker']
+  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_menghafal', 'murajaah_logged_in_marker']
     .forEach(k => localStorage.removeItem(k));
 }
 
@@ -2493,7 +2493,7 @@ function doAddHafalanSurah(surahNum) {
   saveHafalankuData(data);
   renderHafalankuList();
   renderHomeHero();
-  showToast('✅ Surah ditambahkan!');
+  if (currentPage === 'hafalanku') openLearning(surahNum); // hafal.js
 }
 
 function closeHkLoginModal(e) {
@@ -2522,6 +2522,7 @@ async function removeHafalanSurah(surahNum) {
   if (!ok) return;
   let data = getHafalankuData();
   const removed = data.filter(d => d.surahNum === surahNum);
+  rememberLearning(surahNum); // hafal.js
   data = data.filter(d => d.surahNum !== surahNum);
   saveHafalankuData(data);
   renderHafalankuList();
@@ -2753,6 +2754,20 @@ function toggleHkPlayback() {
   }
 }
 
+// Catat setoran dan tandai ayatnya hafal. weak = ayat yang keliru di rentang ini, kalau bacaannya dicek.
+function addRecording(surahNum, { from, to, duration, audioUrl }, weak) {
+  const data = getHafalankuData();
+  let entry = data.find(d => d.surahNum === surahNum);
+  if (!entry) data.push(entry = { surahNum, checkedAyahs: [], recordings: [], addedAt: localDateStr() });
+  for (let n = from; n <= to; n++) if (!entry.checkedAyahs.includes(n)) entry.checkedAyahs.push(n);
+  entry.checkedAyahs.sort((a, b) => a - b);
+  (entry.recordings ||= []).push({ from, to, duration, date: localDateStr(), audioUrl });
+  if (weak) entry.weak = [...new Set([...(entry.weak || []).filter(n => n < from || n > to), ...weak])].sort((a, b) => a - b);
+  saveHafalankuData(data);
+  renderHafalankuList();
+  renderHomeHero();
+}
+
 async function saveHkRecording() {
   if (!hkRecState.blob) { showToast('❌ Rekam audio dulu'); return; }
   if (hkRecState.silent && !(await confirmSilentSave())) return;
@@ -2761,10 +2776,6 @@ async function saveHkRecording() {
   const surahNum = hkRecState.surahNum;
   const total = surahLength(surahNum);
   if (from < 1 || to > total || to < from) { showToast(`Isi ayat antara 1 dan ${total}`); return; }
-
-  const data = getHafalankuData();
-  const entry = data.find(d => d.surahNum === surahNum);
-  if (!entry) return;
 
   // Upload audio to Supabase Storage if logged in
   let audioUrl = hkRecState.objectUrl || null;
@@ -2778,28 +2789,18 @@ async function saveHkRecording() {
     }
   }
 
-  // Check ayahs in range
-  for (let i = from; i <= to; i++) {
-    if (!entry.checkedAyahs.includes(i)) entry.checkedAyahs.push(i);
-  }
-  entry.checkedAyahs.sort((a, b) => a - b);
-
-  // Save recording metadata
-  if (!entry.recordings) entry.recordings = [];
-  entry.recordings.push({
-    from, to,
-    duration: hkRecState.seconds,
-    date: localDateStr(),
-    audioUrl: audioUrl
-  });
-
-  saveHafalankuData(data);
-  renderHafalankuList();
-  renderHomeHero();
+  addRecording(surahNum, { from, to, duration: hkRecState.seconds, audioUrl });
   trackDailyActivity('hafalan');
 
   // Close modal
   document.getElementById('hk-rec-modal').classList.remove('open');
+  // Setoran dari layar menghafal: tutup layarnya juga, apresiasinya muncul setelah itu
+  if (learn?.surah === surahNum) {
+    rememberLearning(surahNum);
+    closeLearning(`${surahName(surahNum)} ayat ${from === to ? from : `${from}–${to}`} masuk hafalanmu${currentUser ? '' : '. Masuk supaya rekamannya ikut tersimpan'}`);
+    playCorrectSound();
+    return;
+  }
   const guestNote = currentUser ? '' : 'Masuk supaya rekamannya ikut tersimpan.';
   if (!celebrateIfPending(`${surahName(surahNum)} ayat ${from}–${to} masuk hafalanmu`, guestNote)) {
     showToast(currentUser

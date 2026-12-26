@@ -5,6 +5,7 @@
 let hkDetailSurah = null;    // surah yang detailnya terbuka
 let hkShowAllAyahs = false;
 let hkListScroll = 0;
+let hkKeepDetail = null;     // surah yang detailnya tetap terbuka setelah layar di atasnya ditutup
 const HK_AYAH_LIMIT = 60;
 
 const isComplete = h => h.checkedAyahs.length >= surahLength(h.surahNum);
@@ -29,7 +30,7 @@ const guestNotice = () => currentUser ? '' :
   `<div class="notice"><p><b>Simpan hafalanmu ke akun</b>Supaya tidak hilang kalau ganti HP.</p><button data-login>Masuk</button></div>`;
 
 const hafalanEmpty = () => `<div class="empty-state"><img src="img/hafalan-kosong.svg" width="210" height="231" alt="">
-  <h3>Belum ada hafalan</h3><p>Pilih surah yang sedang kamu hafal, lalu setor bacaanmu ayat demi ayat.</p>
+  <h3>Belum ada hafalan</h3><p>Pilih surah yang sedang kamu hafal, lalu hafalkan ayat demi ayat.</p>
   <button class="btn-primary" data-add>Tambah surah pertama</button>${
     currentUser ? '' : '<p class="login-line">Sudah pernah mencatat hafalan? <button class="text-btn" data-login>Masuk</button></p>'}</div>`;
 
@@ -126,6 +127,7 @@ function openHafalanDetail(n) {
 }
 // Dipanggil navTo. Kembali dari detail: daftar muncul lagi di posisi semula.
 function showHafalankuPage() {
+  if (hkKeepDetail) { hkDetailSurah = hkKeepDetail; hkKeepDetail = null; renderHafalankuList(); return; }
   const from = hkDetailSurah;
   hkDetailSurah = null;
   renderHafalankuList();
@@ -155,7 +157,7 @@ document.getElementById('hafalanku-root').addEventListener('click', e => {
   else if ('back' in d) closeLayer();
   else if ('add' in d) openAddHafalan();
   else if ('login' in d) openAuthModal();
-  else if (d.record) openHkRecModal(+d.record);
+  else if (d.record) openLearning(+d.record); // hafal.js
   else if (d.review) reviewSurah(+d.review); // murojaah.js
   else if (d.play) toggleRecordingPlay(button);
   else if (d.edit) openEditSetoranModal(hkDetailSurah, +d.edit);
@@ -176,6 +178,6 @@ function openAddHafalan() {
       return `<button data-record="${n}"><b>${n}. ${surahName(n)}</b><span>${!last ? 'Mulai dari ayat 1' : last < total ? `Lanjut dari ayat ${last + 1}` : `${total - h.checkedAyahs.length} ayat belum hafal`}</span></button>`;
     }).join('')}</div>`,
     footer: '<button class="btn-secondary" data-other>Mulai surah lain</button>',
-    onClick: d => { closePickSheet(); if (d.record) openHkRecModal(+d.record); else openAddSurahModal(); },
+    onClick: d => { closePickSheet(); if (d.record) openLearning(+d.record); else openAddSurahModal(); },
   });
 }
