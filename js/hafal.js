@@ -10,7 +10,8 @@ const LEARN_JOIN = 5;       // murojaah di tengah jalan menggabungkan ayat terak
 const learnRoot = document.getElementById('hafal-session');
 const LEARN_QUIET = 2;      // sesi mikrofon tanpa suara sebelum dianggap selesai
 
-// learn.step: 'pilih' | 'dengar' | 'baca' | 'cek' | 'gabung'
+// learn.step: 'pilih' | 'dengar' | 'baca' | 'cek' | 'gabung' | 'setor' (langsung setor, tanpa belajar dulu)
+// learn.back: langkah sebelum setor. learn.edit: rentang sebelum 'Ubah ayat' dibuka
 // learn.take: satu kali membaca lewat mikrofon, phase 'wait' | 'live' | 'done'
 let learn = null;
 let learnMic = true; // false = "Tanpa Mic", berlaku sampai halamannya ditutup
@@ -97,27 +98,38 @@ function setLearnRange(side, raw) {
   const value = Math.min(learn.ayahs.length, Math.max(1, parseInt(raw) || learn[side]));
   learn[side] = value;
   learn.note = '';
-  if (side === 'from' && learn.to < value) suggestTo();
+  if (side === 'from' && learn.to < value && learn.step === 'pilih') suggestTo();
   if (side === 'to' && value < learn.from) learn.from = value;
+  if (learn.step === 'setor') { // setoran boleh sepanjang apa pun, dan progres belajarnya tetap
+    if (side === 'from' && learn.to < value) learn.to = value;
+    learn.ayah = learn.to;
+    paintSetorRange(side);
+    return;
+  }
   if (learn.to - learn.from >= LEARN_MAX) {
     if (side === 'from') learn.to = value + LEARN_MAX - 1; else learn.from = value - LEARN_MAX + 1;
     learn.note = `Paling banyak ${LEARN_MAX} ayat sekali jalan.`;
   }
   rememberLearning(learn.surah);
   Object.assign(learn, { ayah: learn.from, resume: 'dengar', saved: false });
-  renderLearning();
+  // Tombol di bawah tidak dibuat ulang: ketukan yang sekaligus menutup keyboard harus tetap kena
+  const next = document.createElement('div');
+  next.innerHTML = learnStartHtml();
+  redraw(learnRoot.querySelector('.learn-list'), next.querySelector('.learn-list').innerHTML);
+  learnRoot.querySelector('[data-begin]').textContent = next.querySelector('[data-begin]').textContent;
 }
 
 // ── Langkah ──
 // Ayat pertama murojaah: beberapa ayat terakhir, atau semuanya di akhir
-const joinFrom = l => l.ayah === l.to ? l.from : Math.max(l.from, l.ayah - LEARN_JOIN + 1);
-const isLastCheck = l => l.ayah === l.to && (l.step === 'gabung' || l.from === l.to);
-const checkRange = l => [l.step === 'gabung' ? joinFrom(l) : l.ayah, l.ayah];
+const joinFrom = l => l.step === 'setor' || l.ayah === l.to ? l.from : Math.max(l.from, l.ayah - LEARN_JOIN + 1);
+const isLastCheck = l => l.step === 'setor' || l.ayah === l.to && (l.step === 'gabung' || l.from === l.to);
+const isJoined = l => l.step === 'gabung' || l.step === 'setor'; // beberapa ayat sekaligus
+const checkRange = l => [isJoined(l) ? joinFrom(l) : l.ayah, l.ayah];
 
 function goLearn(step, play = true) {
   stopLearning();
   Object.assign(learn, { step, times: 0, audioError: false, take: null, micNote: '', saveFailed: false, peek: new Set() });
-  if (step !== 'pilih') {
+  if (step !== 'pilih' && step !== 'setor') {
     const { surah, from, to, ayah } = learn;
     learn.saved = true;
     learn.resume = step;
@@ -128,17 +140,41 @@ function goLearn(step, play = true) {
   document.querySelector('#hafal-session .learn-main')?.focus({ preventScroll: true });
 }
 function nextLearn() {
-  if (isLastCheck(learn)) { if (learnMic) saveLearned(); else recordLearned(); return; }
+  if (isLastCheck(learn)) { saveLearned(); return; }
   if (learn.step === 'cek' && learn.ayah > learn.from) return goLearn('gabung');
   learn.ayah++;
   goLearn('dengar');
 }
 function backLearn() {
   const { step } = learn;
-  if (step === 'pilih') closeLayer();
+  if (step === 'setor') leaveSetor();
+  else if (step === 'pilih') closeLayer();
   else if (step === 'dengar') goLearn('pilih');
   else if (step === 'baca') goLearn('dengar', false);
   else goLearn(step === 'cek' ? 'baca' : 'cek');
+}
+
+// ── Langsung setor ──
+function startSetor() {
+  const { step, from, to, ayah, resume, saved, times, note } = learn;
+  learn.back = { step, from, to, ayah, resume, saved, times, note };
+  learn.ayah = to;
+  goLearn('setor');
+}
+// Kembali: tutup 'Ubah ayat' dulu, lalu ke langkah belajar yang tadi
+function leaveSetor() {
+  if (learn.edit) { Object.assign(learn, learn.edit, { edit: null }); renderLearning(); learnRoot.querySelector('.learn-main').focus({ preventScroll: true }); return; }
+  const { step, times, ...back } = learn.back;
+  Object.assign(learn, back, { back: null });
+  goLearn(step, false);
+  learn.times = times;
+  renderLearning();
+}
+function editSetor() {
+  const { from, to, ayah } = learn;
+  Object.assign(learn, { edit: { from, to, ayah }, peek: new Set(), micNote: '' });
+  renderLearning();
+  learnRoot.querySelector('.result-sheet button').focus({ preventScroll: true });
 }
 
 // ── Dengar 3 kali ──
@@ -354,13 +390,14 @@ async function isSilentAudio(blob) {
   } catch (e) { return false; } // tidak bisa diukur, jadi jangan dibuang
   finally { ctx.close().catch(() => {}); }
 }
+// Tanpa mikrofon (take kosong): hafalannya langsung dicatat, tanpa rekaman
 async function saveLearned(withAudio = true) {
   const l = learn, take = l.take;
-  if (l.saving || !take) return;
+  if (l.saving) return;
   l.saving = true;
-  renderLearning();
+  if (take) renderLearning();
   const { surah, from, to } = l, range = from === to ? from : `${from}–${to}`;
-  let recorded = withAudio && take.recording ? await take.recording : null, audioUrl = null;
+  let recorded = withAudio && take?.recording ? await take.recording : null, audioUrl = null;
   if (recorded && (!recorded.blob.size || await isSilentAudio(recorded.blob))) recorded = null;
   if (recorded) {
     try { audioUrl = sbClient && currentUser ? await uploadSetoranAudio(`${currentUser.id}/hk_${surah}_${Date.now()}`, recorded.blob) : URL.createObjectURL(recorded.blob); }
@@ -373,36 +410,24 @@ async function saveLearned(withAudio = true) {
       return;
     }
   }
-  const weak = [...new Set([...take.flagged].map(i => l.words[i].ayahN))];
+  const weak = take && [...new Set([...take.flagged].map(i => l.words[i].ayahN))];
   // Ayat yang belum terbaca juga perlu dilatih
-  if (take.result === 'putus') for (let i = take.cursor; i < take.end; i++) if (!weak.includes(l.words[i].ayahN)) weak.push(l.words[i].ayahN);
+  if (take?.result === 'putus') for (let i = take.cursor; i < take.end; i++) if (!weak.includes(l.words[i].ayahN)) weak.push(l.words[i].ayahN);
   addRecording(surah, { from, to, duration: recorded?.seconds || 0, audioUrl }, weak);
   rememberLearning(surah);
   trackDailyActivity('hafalan');
-  const message = `${surahName(surah)} ayat ${range} masuk hafalanmu${currentUser || !recorded ? '' : '. Masuk supaya rekamannya ikut tersimpan'}`;
+  const message = `${surahName(surah)} ayat ${range} masuk hafalanmu${!recorded ? ', tanpa rekaman' : currentUser ? '' : '. Masuk supaya rekamannya ikut tersimpan'}`;
   if (learn === l) closeLearning(message); else showToast(message);
 }
-// Sudah hafal: langsung rekam setorannya di atas layar ini
-function recordLearned() {
-  stopLearning();
-  renderLearning();
-  const { surah, from, to, state } = learn;
-  openHkRecModal(surah);
-  if (state !== 'ready') return;
-  document.getElementById('hk-rec-from').value = from;
-  document.getElementById('hk-rec-to').value = to;
-  updateHkRangeLabel();
-}
-
 // ── Tampilan ──
-function learnHead(note, direct) {
-  return `<div class="night-head"><button class="icon-btn" data-back aria-label="Kembali">${icon('back')}</button><b>${surahName(learn.surah)}${note ? `<small>${note}</small>` : ''}</b>${
-    direct ? '<button class="soft-btn" data-direct>Langsung setor</button>' : ''}</div>`;
+const headButton = (data, label) => `<button class="soft-btn" ${data}>${label}</button>`;
+function learnHead(note, button = '') {
+  return `<div class="night-head"><button class="icon-btn" data-back aria-label="Kembali">${icon('back')}</button><b>${surahName(learn.surah)}${note ? `<small>${note}</small>` : ''}</b>${button}</div>`;
 }
 function learnStartHtml() {
   const { state, from, to, ayah, note, saved, resume, ayahs } = learn, direct = '<button class="btn-secondary" data-direct>Langsung Setor Hafalan</button>';
   if (state !== 'ready') return `${learnHead()}<div class="learn-list"><div class="learn-center">${state === 'load' ? '<p class="page-note" role="status">Memuat ayat…</p>'
-    : '<h2>Ayatnya belum bisa dimuat</h2><p class="page-note">Cek internetmu, lalu coba lagi.</p><button class="btn-secondary" data-reload>Coba lagi</button>'}</div></div><div class="learn-foot">${direct}</div>`;
+    : '<h2>Ayatnya belum bisa dimuat</h2><p class="page-note">Cek internetmu, lalu coba lagi.</p><button class="btn-secondary" data-reload>Coba lagi</button>'}</div></div>`;
   const input = (side, label) => `<input type="number" inputmode="numeric" min="1" max="${ayahs.length}" value="${learn[side]}" data-range="${side}" aria-label="${label} ayat">`;
   return `${learnHead(`${ayahs.length} ayat`)}<div class="learn-list"><h2>Mau hafalin ayat berapa?</h2><p class="page-note">${note || 'Dengar dan ulangi dulu per ayat, lalu baca dari ingatan.'}</p>
       <div class="learn-range"><span>Ayat</span>${input('from', 'Dari')}<span>sampai</span>${input('to', 'Sampai')}<small>${to - from + 1} ayat</small></div>
@@ -416,7 +441,7 @@ function learnSteps() {
 }
 // Kata yang tertutup terbuka satu per satu saat terbaca
 function learnRow(n) {
-  const { step, ayah, take, peek, words } = learn, checking = step === 'cek' || step === 'gabung', join = step === 'gabung';
+  const { step, ayah, take, peek, words } = learn, join = isJoined(learn), checking = step === 'cek' || join;
   const now = join || n === ayah, open = peek.has(n);
   let text = ayahText(learn.ayahs[n - 1]);
   if (checking && n <= ayah) {
@@ -438,11 +463,11 @@ function learnTexts() {
   const { step, ayah, times, audioError, take, micNote, peek } = learn;
   if (step === 'dengar') return [`Dengarkan ayat ${ayah}`, audioError ? 'Suaranya butuh internet. Ketuk Lewati untuk lanjut.' : `Diputar ${LEARN_TIMES.dengar} kali, ikuti sambil lihat ayatnya.`];
   if (step === 'baca') return [`Baca ayat ${ayah}`, times ? times < LEARN_TIMES.baca ? `${LEARN_TIMES.baca - times} kali lagi.` : 'Lanjut cek hafalan.' : 'Ketuk lingkaran tiap selesai baca 1 kali.'];
-  const join = step === 'gabung', last = isLastCheck(learn);
-  return [join ? `Murojaah ayat ${joinFrom(learn)} sampai ${ayah}` : `Baca ayat ${ayah} dari ingatan`,
+  const join = isJoined(learn), last = isLastCheck(learn);
+  return [step === 'setor' ? `Setor ayat ${joinFrom(learn)}${joinFrom(learn) < ayah ? ` sampai ${ayah}` : ''}` : join ? `Murojaah ayat ${joinFrom(learn)} sampai ${ayah}` : `Baca ayat ${ayah} dari ingatan`,
     take?.phase === 'wait' ? 'Tunggu, menyiapkan mikrofon…' : take ? (take.cursor > take.first ? 'Mendengarkan bacaanmu…' : 'Silakan mulai membaca')
-    : micNote || (!join && peek.size ? 'Lihat sebentar, lalu tutup lagi.'
-    : !learnMic ? (last ? 'Kalau sudah lancar, ketuk centang untuk setor.' : 'Kalau sudah bisa, ketuk centang.')
+    : micNote || (step !== 'gabung' && peek.size ? 'Lihat sebentar, lalu tutup lagi.'
+    : !learnMic ? (last ? 'Ketuk centang untuk simpan tanpa rekaman.' : 'Kalau sudah bisa, ketuk centang.')
     : last ? `Bacaanmu ikut direkam untuk riwayat setoran.${join ? ' Lupa? Ketuk ayatnya.' : ''}`
     : join ? 'Ketuk mikrofon. Lupa? Ketuk ayatnya.' : 'Ketuk mikrofon, lalu mulai baca.')];
 }
@@ -452,9 +477,9 @@ function learnControls() {
   if (step === 'dengar') return `<span></span><button class="learn-main learn-ring" data-play aria-label="${playing ? 'Jeda' : 'Putar'}, sudah ${times} dari ${LEARN_TIMES.dengar} kali">${learnRing(times, LEARN_TIMES.dengar)}<i>${icon(playing ? 'pause' : 'play', 28)}</i></button>${side('data-go="baca"', 'skip', 'Lewati')}`;
   if (step === 'baca') return `${side('data-go="dengar"', 'sound', 'Dengar', 'Dengar lagi')}<button class="learn-main learn-ring" data-count aria-label="Sudah baca ${times} dari ${LEARN_TIMES.baca} kali. Ketuk untuk menambah">${learnRing(times, LEARN_TIMES.baca)}<i>${times}<small>/${LEARN_TIMES.baca}</small></i></button>${side('data-go="cek"', 'skip', 'Lewati')}`;
   if (take) return `<span></span><button class="learn-main gold-round live" data-stop aria-label="Selesai membaca">${icon('stop', 30)}</button><span></span>`;
-  const left = step === 'gabung' ? side('data-go="dengar"', 'sound', 'Dengar', `Dengar lagi ayat ${ayah}`) : side(`data-peek="${ayah}" aria-pressed="${peek.has(ayah)}"`, peek.has(ayah) ? 'hide' : 'show', peek.has(ayah) ? 'Tutup' : 'Intip');
+  const left = step === 'setor' ? side(`data-peekall aria-pressed="${!!peek.size}"`, peek.size ? 'hide' : 'show', peek.size ? 'Tutup' : 'Intip') : step === 'gabung' ? side('data-go="dengar"', 'sound', 'Dengar', `Dengar lagi ayat ${ayah}`) : side(`data-peek="${ayah}" aria-pressed="${peek.has(ayah)}"`, peek.has(ayah) ? 'hide' : 'show', peek.has(ayah) ? 'Tutup' : 'Intip');
   return learnMic ? `${left}<button class="learn-main gold-round" data-mic aria-label="Mulai membaca">${icon('mic', 30)}</button>${side('data-mode', 'close', 'Tanpa Mic', 'Tanpa mikrofon')}`
-    : `${left}<button class="learn-main gold-round" data-next aria-label="${isLastCheck(learn) ? 'Setor hafalan' : 'Sudah bisa'}">${icon('check', 32)}</button>${side('data-mode', 'mic', 'Pakai Mic', 'Pakai mikrofon')}`;
+    : `${left}<button class="learn-main gold-round" data-next aria-label="${isLastCheck(learn) ? 'Simpan ke Hafalanku' : 'Sudah bisa'}">${icon('check', 32)}</button>${side('data-mode', 'mic', 'Pakai Mic', 'Pakai mikrofon')}`;
 }
 function learnResult() {
   const { take, step, ayah, from, saving, saveFailed } = learn, last = isLastCheck(learn), n = take.flagged.size;
@@ -470,18 +495,43 @@ function learnResult() {
   const next = last ? 'Simpan ke Hafalanku' : step === 'cek' && ayah > from ? `Murojaah ayat ${joinFrom(learn)} sampai ${ayah}` : `Lanjut ke ayat ${ayah + 1}`;
   return sheet('', 'check', 'Masyaa Allah, lancar', '', button(true, 'data-next', next));
 }
+// 'Ubah ayat' saat setor
+function setorRangeHtml() {
+  const row = (side, label) => `<div class="setor-range"><span>${label}</span><button data-less="${side}" aria-label="Kurangi ${label.toLowerCase()}">${icon('minus', 20)}</button><input type="number" inputmode="numeric" min="1" max="${learn.ayahs.length}" data-range="${side}" aria-label="${label}"><button data-more="${side}" aria-label="Tambah ${label.toLowerCase()}">${icon('plus', 20)}</button></div>`;
+  return `<div class="result-sheet"><b class="setor-title">Setor ayat berapa?</b><p class="page-note">${surahName(learn.surah)} punya ${learn.ayahs.length} ayat.</p>${row('from', 'Dari ayat')}${row('to', 'Sampai ayat')}<button class="btn-primary" data-use></button></div>`;
+}
+// Tombolnya tidak dibuat ulang: ketukan yang sekaligus menutup keyboard harus tetap kena
+function paintSetorRange(side) {
+  const { from, to, ayahs } = learn, find = s => learnRoot.querySelector(s);
+  find('.learn-list').innerHTML = learnRows(from, to);
+  find('.learn-list').scrollTop = side === 'to' ? find('.learn-list').scrollHeight : 0;
+  find('.night-head small').textContent = rangeText();
+  ['from', 'to'].forEach(k => {
+    find(`input[data-range=${k}]`).value = learn[k];
+    [['less', 1], ['more', ayahs.length]].forEach(([d, edge]) => {
+      const b = find(`[data-${d}=${k}]`), off = learn[k] === edge;
+      if (off && b === document.activeElement) find(`input[data-range=${k}]`).focus({ preventScroll: true });
+      b.disabled = off;
+    });
+  });
+  find('[data-use]').textContent = `Pakai ${to - from + 1} ayat ini`;
+}
+const rangeText = () => learn.from === learn.to ? `Ayat ${learn.from}` : `Ayat ${learn.from} sampai ${learn.to}`;
+const learnRows = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => learnRow(first + i)).join('');
 // moved = pindah langkah, jadi ayat yang sedang dihafal digulir ke atas
 function renderLearning(moved) {
-  const root = learnRoot, { step, from, to, take, ayah } = learn;
+  const root = learnRoot, { step, from, to, take, ayah, edit } = learn;
   const top = root.querySelector('.learn-list')?.scrollTop || 0;
   root.classList.toggle('light', step === 'pilih');
   if (step === 'pilih') { redraw(root, learnStartHtml()); if (!moved) root.querySelector('.learn-list').scrollTop = top; return; }
-  const [first, last] = step === 'gabung' ? [joinFrom(learn), ayah] : [from, to], [title, hint] = learnTexts();
-  redraw(root, `${learnHead(from === to ? `Ayat ${from}` : `Ayat ${from} sampai ${to}`, !take && !(learnMic && isLastCheck(learn)))}${learnSteps()}
-    <div class="learn-list">${Array.from({ length: last - first + 1 }, (_, i) => learnRow(first + i)).join('')}</div>
-    ${take?.phase === 'done' ? learnResult() : `<div class="learn-foot"><p class="learn-hint" role="status"><b>${title}</b><span>${hint}</span></p><div class="learn-controls">${learnControls()}</div></div>`}`);
+  const [first, last] = isJoined(learn) ? [joinFrom(learn), ayah] : [from, to], [title, hint] = learnTexts();
+  const button = take || edit ? '' : step === 'setor' ? headButton('data-edit', 'Ubah ayat') : isLastCheck(learn) ? '' : headButton('data-direct', 'Langsung setor');
+  redraw(root, `${learnHead(rangeText(), button)}${step === 'setor' ? '' : learnSteps()}
+    <div class="learn-list">${learnRows(first, last)}</div>
+    ${edit ? setorRangeHtml() : take?.phase === 'done' ? learnResult() : `<div class="learn-foot"><p class="learn-hint" role="status"><b>${title}</b><span>${hint}</span></p><div class="learn-controls">${learnControls()}</div></div>`}`);
+  if (edit) { paintSetorRange('from'); return; }
   const list = root.querySelector('.learn-list'), now = list.querySelector('.learn-row.now');
-  list.scrollTop = moved ? (step === 'gabung' ? 0 : now.offsetTop - list.offsetTop - 12) : top;
+  list.scrollTop = moved ? (isJoined(learn) ? 0 : now.offsetTop - list.offsetTop - 12) : top;
   if (take?.phase === 'live') list.querySelector('.word-next')?.scrollIntoView({ block: 'nearest' });
 }
 
@@ -493,11 +543,15 @@ learnRoot.addEventListener('click', e => {
   if ('back' in d) backLearn();
   else if ('reload' in d) loadLearning();
   else if ('begin' in d) goLearn(learn.resume);
-  else if ('direct' in d) recordLearned();
+  else if ('direct' in d) startSetor();
+  else if ('edit' in d) editSetor();
+  else if ('use' in d) { learn.edit = null; renderLearning(); learnRoot.querySelector('.learn-main').focus({ preventScroll: true }); }
+  else if (d.less || d.more) setLearnRange(d.less || d.more, learn[d.less || d.more] + (d.more ? 1 : -1));
   else if (d.go) goLearn(d.go);
   else if ('play' in d) { if (learn.playing) { stopLearning(); renderLearning(); } else playLearnAyah(); }
   else if ('count' in d) countLearnRead();
   else if (d.peek) { if (!learn.peek.delete(+d.peek)) learn.peek.add(+d.peek); renderLearning(); }
+  else if ('peekall' in d) { learn.peek = new Set(learn.peek.size ? [] : Array.from({ length: learn.to - learn.from + 1 }, (_, i) => learn.from + i)); renderLearning(); }
   else if ('mode' in d) { learnMic = !learnMic; learn.micNote = ''; renderLearning(); learnRoot.querySelector('.learn-main').focus({ preventScroll: true }); }
   else if ('mic' in d) { startTake(); learnRoot.querySelector('.learn-main')?.focus({ preventScroll: true }); }
   else if ('stop' in d) { if (learn.take.phase === 'wait') endTake(learn.take, ''); else finishTake(learn.take); }

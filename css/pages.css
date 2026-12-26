@@ -329,6 +329,14 @@
 .learn-ring > i small { font-size: 15px; font-weight: 700; }
 .learn-ring:active > i { transform: scale(.92); }
 .learn-main:focus-visible { border-radius: 50% !important; }
+.setor-title { font-size: 19px; letter-spacing: -.4px; }
+.setor-range { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.setor-range span { flex: 1; font-size: 16px; font-weight: 600; }
+.setor-range button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: #EDF3F0; color: var(--accent); cursor: pointer; }
+.setor-range button:disabled { color: #93A399; cursor: default; }
+.setor-range input { width: 64px; height: 48px; border: 0; border-radius: 12px; background: none; font: 800 22px var(--font); color: var(--text); text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.setor-range input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.result-sheet > [data-use] { width: 100%; min-height: 52px; margin: 18px 0 0; }
 .learn-buttons { display: grid; gap: 10px; margin-top: 16px; }
 @media (max-width: 350px) {
   .learn-controls { gap: 6px; }
