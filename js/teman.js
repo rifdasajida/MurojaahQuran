@@ -127,7 +127,7 @@ function circleRule(total) {
 const circlePrivacy = `<p class="circle-privacy">${icon('info', 16)}<span>Surah dan rekamanmu tidak terlihat teman</span></p>`;
 const circleHow = () => `<section><ul class="circle-how">${[
   [smallLantern(true), 'Murojaah minimal 1 ayat', 'Lenteramu menyala untuk hari itu'],
-  [friendsMark, 'Jaga streak bareng', 'Berdua harus lengkap. 3–5 orang boleh 1 yang absen, 6 ke atas boleh 2'],
+  [friendsMark, 'Jaga streak bareng', 'Saling jaga supaya streak terus bertambah'],
   [smallLantern(false), 'Berhalangan? Pakai jeda', 'Haid, sakit, atau safar tidak memutus streak'],
 ].map(([mark, title, text]) => `<li>${mark}<span><b>${title}</b><small>${text}</small></span></li>`).join('')}</ul></section>`;
 

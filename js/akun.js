@@ -24,10 +24,14 @@ let _zipText = '';          // status saat rekaman sedang disiapkan
 
 const accountHead = (title, note, backLabel) => `<div class="page-night detail"><button class="icon-btn" data-back aria-label="${backLabel}">${icon('back')}</button><h2>${title}</h2><p>${note}</p></div>`;
 
+const accountBack = `<button class="icon-btn" data-back aria-label="Kembali">${icon('back')}</button>`;
+// Dibuka langsung dari alamatnya: tidak ada halaman sebelumnya di aplikasi
+const leaveAccount = () => history.state?.fromApp ? history.back() : navTo('beranda');
+
 function accountHtml() {
   const name = accountName();
   const link = (url, name, label) => `<a href="${url}" target="_blank" rel="noopener">${icon(name, 20)}<span>${label}</span>${icon('next', 18)}</a>`;
-  return `<div class="page-night account-head"><span class="account-avatar" aria-hidden="true">${escapeHtml(name.substring(0, 2).toUpperCase())}</span><div><h2>${escapeHtml(name)}</h2><p class="page-note">${escapeHtml(currentUser.email || '')}</p></div></div>
+  return `<div class="page-night account-top">${accountBack}<div class="account-head"><span class="account-avatar" aria-hidden="true">${escapeHtml(name.substring(0, 2).toUpperCase())}</span><div><h2>${escapeHtml(name)}</h2><p class="page-note">${escapeHtml(currentUser.email || '')}</p></div></div></div>
     <div class="page-sheet"><div class="soft-card account-list">${link('/privacy.html', 'lock', 'Kebijakan privasi')}${link('/terms.html', 'doc', 'Syarat layanan')}<button data-logout>${icon('exit', 20)}<span>Keluar</span></button></div>
       <button class="text-btn danger wide" data-step="1">Hapus akun</button></div>`;
 }
@@ -67,7 +71,7 @@ function showAkunPage() {
   const step = currentUser ? accountStep() : 0;
   const typed = document.getElementById('delete-word')?.value;
   redraw(root, !currentUser
-    ? `<div class="empty-state"><h3>Kamu belum masuk</h3><p>Masuk untuk melihat akunmu.</p><button class="btn-primary" data-login>Masuk</button></div>`
+    ? `<div class="account-guest">${accountBack}</div><div class="empty-state"><h3>Kamu belum masuk</h3><p>Masuk untuk melihat akunmu.</p><button class="btn-primary" data-login>Masuk</button></div>`
     : [accountHtml, deleteStepOneHtml, deleteStepTwoHtml][step]());
   if (step === 1 && !_recordingFiles) countRecordings();
   if (step === 2 && typed) { document.getElementById('delete-word').value = typed; checkDeleteWord(); }
@@ -265,7 +269,7 @@ document.getElementById('account-cover').addEventListener('click', e => {
 document.getElementById('akun-root').addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset;
   if (!d) return;
-  if ('back' in d) history.back();
+  if ('back' in d) accountStep() ? history.back() : leaveAccount();
   else if ('cancel' in d) history.go(-accountStep());
   else if (d.step) openAccountStep(+d.step);
   else if ('download' in d) downloadRecordings();

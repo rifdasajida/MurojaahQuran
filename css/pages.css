@@ -300,6 +300,11 @@
 }
 
 /* ── Akun ── */
+.full-page :is(.topbar, .bottom-nav, footer) { display: none; }
+.full-page #app { padding-bottom: 32px; }
+.account-top { padding-top: 12px; }
+:is(.account-top, .account-guest) .icon-btn { margin: 0 0 8px -12px; }
+.account-guest { padding-top: 12px; }
 .account-head { display: flex; align-items: center; gap: 14px; }
 .account-head > div { min-width: 0; }
 .account-head h2, .account-head p { overflow-wrap: anywhere; }
