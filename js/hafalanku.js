@@ -39,7 +39,7 @@ function learningCard(h) {
   const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n);
   return `<div class="surah-card"><button class="surah-open" data-open="${n}" aria-label="${surahName(n)}, ${done} dari ${total} ayat. Lihat detail">
       <span><b>${n}. ${surahName(n)}</b><small>${done} dari ${total} ayat. ${hafalanNote(h)}</small></span>${icon('next', 18)}</button>${progressLine(h)}
-    <div class="button-row${done ? '' : ' single'}">${done ? `<button class="btn-secondary" data-review="${n}">Murojaah</button>` : ''}<button class="btn-primary" data-record="${n}">${done ? 'Lanjut Setoran' : 'Mulai Setoran'}</button></div></div>`;
+    <div class="button-row${done ? '' : ' single'}">${done ? `<button class="btn-secondary" data-review="${n}">Murojaah</button>` : ''}<button class="btn-primary" data-record="${n}">${done || learnProgress(n) ? `Lanjut ayat ${nextLearnAyah(n)}` : 'Mulai Setoran'}</button></div></div>`;
 }
 // Baris surah yang sudah hafal semua
 function completeRow(h) {
@@ -174,8 +174,8 @@ function openAddHafalan() {
     title: 'Tambah hafalan baru',
     note: 'Lanjutkan surah yang belum selesai, atau mulai surah lain.',
     body: `<div class="continue-list">${learning.map(h => {
-      const n = h.surahNum, total = surahLength(n), last = Math.max(0, ...h.checkedAyahs);
-      return `<button data-record="${n}"><b>${n}. ${surahName(n)}</b><span>${!last ? 'Mulai dari ayat 1' : last < total ? `Lanjut dari ayat ${last + 1}` : `${total - h.checkedAyahs.length} ayat belum hafal`}</span></button>`;
+      const n = h.surahNum, next = nextLearnAyah(n); // hafal.js
+      return `<button data-record="${n}"><b>${n}. ${surahName(n)}</b><span>${h.checkedAyahs.length || learnProgress(n) ? 'Lanjut' : 'Mulai'} dari ayat ${next}</span></button>`;
     }).join('')}</div>`,
     footer: '<button class="btn-secondary" data-other>Mulai surah lain</button>',
     onClick: d => { closePickSheet(); if (d.record) openLearning(+d.record); else openAddSurahModal(); },

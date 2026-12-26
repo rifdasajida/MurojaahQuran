@@ -287,9 +287,12 @@
 .light .learn-foot { display: grid; gap: 10px; border-top: 1px solid var(--rule); }
 .light .learn-foot button, .learn-buttons button { width: 100%; min-height: 52px; margin: 0; }
 .night-screen.light :focus-visible { outline-color: #2F9E68 !important; }
+.learn-or { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; font-size: 14px; font-weight: 500; color: var(--muted); }
+.learn-or::before, .learn-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 .learn-center { display: grid; align-content: center; gap: 8px; min-height: 100%; text-align: center; }
 .learn-range { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; padding: 10px 14px; border-radius: 18px; background: #F0F5F2; font-size: 15px; font-weight: 600; }
 .learn-range input { width: 60px; min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: #fff; font: 700 16px var(--font); color: var(--text); text-align: center; }
+.learn-range input::-webkit-inner-spin-button { display: none; }
 .learn-range small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .learn-preview { display: flex; gap: 12px; padding: 10px 0; }
 .learn-preview + .learn-preview { border-top: 1px solid var(--rule); }
