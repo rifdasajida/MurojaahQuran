@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Murajaah — Hafalan Al-Quran</title>
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/styles.css?v=48">
-<link rel="stylesheet" href="./css/lentera.css?v=2">
-<link rel="stylesheet" href="./css/pages.css?v=3">
+<link rel="stylesheet" href="./css/styles.css?v=49">
+<link rel="stylesheet" href="./css/lentera.css?v=3">
+<link rel="stylesheet" href="./css/pages.css?v=8">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DGTDD0RQ9K"></script>
@@ -42,21 +42,10 @@
   </div>
   <div class="topbar-right">
     <button class="topbar-login-btn" id="topbar-login-btn" onclick="openAuthModal()" aria-label="Masuk ke akun">Masuk</button>
-    <div class="topbar-user" id="topbar-user" onclick="toggleUserDropdown()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleUserDropdown()}" role="button" tabindex="0" aria-haspopup="menu" aria-expanded="false" aria-label="Menu pengguna" aria-controls="user-dropdown">
+    <button class="topbar-user" id="topbar-user" onclick="navTo('akun')" aria-label="Buka akun">
       <span class="topbar-avatar" id="topbar-avatar" aria-hidden="true">?</span>
       <span class="topbar-username" id="topbar-username">—</span>
-      <svg aria-hidden="true" focusable="false" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-      <div class="topbar-user-dropdown" id="user-dropdown" role="menu" aria-label="Menu akun">
-        <button class="dd-item" onclick="event.stopPropagation(); showProfileInfo()" role="menuitem">
-          <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          Profil
-        </button>
-        <button class="dd-item danger" onclick="event.stopPropagation(); doLogout()" role="menuitem">
-          <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          Keluar
-        </button>
-      </div>
-    </div>
+    </button>
   </div>
 </header>
 
@@ -79,6 +68,7 @@
 
       <!-- Target berikutnya: renderTargetCard() di streak.js -->
       <section class="target-card" id="target-card" aria-label="Target streak"></section>
+      <section class="circle-card" id="circle-card" aria-label="Streak bareng teman" hidden></section>
 
       <!-- Calendar -->
       <div class="cal-card">
@@ -191,6 +181,9 @@
   <!-- ══ PAGE: HAFALANKU (isi dari hafalanku.js) ══ -->
   <div class="page" id="page-hafalanku"><div class="page-body" id="hafalanku-root"></div></div>
 
+  <!-- ══ PAGE: AKUN (isi dari akun.js) ══ -->
+  <div class="page" id="page-akun"><div class="page-body" id="akun-root"></div></div>
+
 </main>
 
 <!-- Panel harus di luar #app: di iOS, #app jadi lapisan sendiri dan panelnya ketutup menu bawah -->
@@ -288,11 +281,15 @@
 <div class="night-screen" id="sambung-quiz" role="dialog" aria-modal="true" aria-label="Sambung Ayat"></div>
 <div class="night-screen" id="audio-player" role="dialog" aria-modal="true" aria-label="Pemutar audio"></div>
 
+<!-- Hapus akun: proses, gagal, dan selesai (isi dari akun.js) -->
+<div class="account-cover" id="account-cover" role="dialog" aria-modal="true" aria-label="Hapus akun"></div>
+
 <!-- Lembar pilihan dari bawah (isi dari ui.js) -->
 <div class="pick-sheet" id="pick-sheet" role="dialog" aria-modal="true"></div>
 
 <!-- Streak: layar apresiasi dan detail (isi dari streak.js) -->
 <div class="streak-screen" id="streak-done" role="dialog" aria-modal="true" aria-label="Streak bertambah"></div>
+<div class="streak-screen" id="circle-invite" role="dialog" aria-modal="true" aria-label="Undangan lingkaran"></div>
 <div class="streak-screen" id="streak-detail" role="dialog" aria-modal="true" aria-label="Detail streak" tabindex="-1"></div>
 
 <!-- Bottom Nav -->
@@ -391,12 +388,14 @@
   <span>© 2026 Murajaah</span>
 </footer>
 
-<script src="./js/app.js?v=50"></script>
-<script src="./js/streak.js?v=3"></script>
-<script src="./js/ui.js?v=2"></script>
+<script src="./js/app.js?v=52"></script>
+<script src="./js/streak.js?v=7"></script>
+<script src="./js/ui.js?v=3"></script>
 <script src="./js/hafalanku.js?v=3"></script>
 <script src="./js/audio.js?v=1"></script>
 <script src="./js/murojaah.js?v=2"></script>
 <script src="./js/sambung.js?v=2"></script>
+<script src="./js/akun.js?v=1"></script>
+<script src="./js/teman.js?v=4"></script>
 </body>
 </html>

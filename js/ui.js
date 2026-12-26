@@ -102,8 +102,9 @@ document.getElementById('pick-sheet').addEventListener('click', e => {
 });
 document.getElementById('pick-sheet').addEventListener('input', e => _sheet?.onInput?.(e.target));
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || document.querySelector('.modal-backdrop.open, .streak-screen.open')) return;
+  if (e.key !== 'Escape' || document.querySelector('.modal-backdrop.open')) return;
   if (_sheet) closePickSheet();
+  else if (document.querySelector('.streak-screen.open')) return; // diurus streak.js
   else if (document.querySelector('.night-screen.open')) closeLayer();
 });
 
@@ -126,10 +127,10 @@ function closeNightScreens() {
 }
 // Tab tidak boleh keluar dari layar yang sedang menutupi halaman
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Tab' || document.querySelector('.modal-backdrop.open, .streak-screen.open')) return;
-  const root = document.querySelector('.pick-sheet.open') || document.querySelector('.night-screen.open');
+  if (e.key !== 'Tab' || document.querySelector('.modal-backdrop.open')) return;
+  const root = document.querySelector('.pick-sheet.open') || (document.querySelector('.streak-screen.open') ? null : document.querySelector('.night-screen.open'));
   if (!root) return;
-  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled])')].filter(el => el.offsetParent);
+  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter(el => el.offsetParent);
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1], inside = items.includes(document.activeElement);
   if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }

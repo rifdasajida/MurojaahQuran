@@ -116,9 +116,9 @@
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><polygon points='12,1 15.21,4.24 19.78,4.22 19.76,8.79 23,12 19.76,15.21 19.78,19.78 15.21,19.76 12,23 8.79,19.76 4.22,19.78 4.24,15.21 1,12 4.24,8.79 4.22,4.22 8.79,4.24' fill='%23FFC93C' stroke='%23FFC93C' stroke-linejoin='round'/></svg>") center/40px 40px no-repeat;
   border-radius: 0; color: #4A3200; font-size: 14px;
 }
-.cal-day.today { background-color: transparent; color: var(--accent-dark); font-weight: 800; box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.today { background-color: transparent; color: var(--accent-dark); font-weight: 800; box-shadow: none; }
 .cal-day.today.has-setoran { color: #4A3200; box-shadow: none; }
-.cal-day.today.has-setoran::after, .detail-cal .today::after { content: ''; position: absolute; bottom: -3px; left: 50%; width: 14px; height: 3px; margin-left: -7px; border-radius: 3px; background: var(--accent); }
+.cal-day.today::after, .detail-cal .today::after { content: ''; position: absolute; bottom: -3px; left: 50%; width: 14px; height: 3px; margin-left: -7px; border-radius: 3px; background: var(--accent); }
 
 .quote-card { padding: 18px 16px; background: #E6F4EC; box-shadow: none; }
 .quote-ar { font-size: 24px; color: var(--night-2); }
@@ -198,9 +198,17 @@
 .detail-stats div { padding: 13px 15px; border-radius: 18px; background: #fff; box-shadow: var(--card-shadow); }
 .detail-stats b { display: block; font-size: 22px; letter-spacing: -.6px; }
 .detail-stats span { font-size: 13px; color: var(--muted); }
-.detail-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; margin-top: 14px; text-align: center; font-size: 13px; font-weight: 700; }
-.detail-badges .star-badge { width: 68px; height: 68px; margin: 0 auto 4px; }
-.detail-badges .star-badge b { font-size: 20px; }
+.detail-badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 8px; margin-top: 14px; text-align: center; }
+.detail-badges > div > b { display: block; font-size: 14px; }
+.detail-badges small { font-size: 13px; color: var(--muted); }
+.star-badge.carved { width: min(84px, 100%); height: auto; aspect-ratio: 1; margin: 0 auto 6px; color: #EAF0EC; }
+.star-badge.carved.on { color: var(--star); }
+.star-badge.carved b { font-size: 16px; }
+.carving { fill: #A9BBB1; stroke: #A9BBB1; }
+.carving circle { stroke: none; }
+.badge-core { fill: #fff; }
+.on .carving { fill: #8A5A00; stroke: #8A5A00; }
+.on .badge-core { fill: #FFF0C2; }
 
 /* ── Gerakan ── */
 @keyframes lantern-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }

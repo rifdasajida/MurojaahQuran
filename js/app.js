@@ -180,7 +180,8 @@ const PAGE_NAMES = {
   hafalan: 'Murojaah',
   hafalanku: 'Hafalanku',
   audio: 'Ulang Audio',
-  sambung: 'Sambung Ayat'
+  sambung: 'Sambung Ayat',
+  akun: 'Akun'
 };
 
 function navTo(page) {
@@ -212,6 +213,7 @@ function navTo(page) {
   if (page === 'hafalan') showMurojaahPage();
   if (page === 'sambung') showSambungPage();
   if (page === 'hafalanku') showHafalankuPage();
+  if (page === 'akun') showAkunPage();
   // Track pageview for Vercel Analytics
   try {
     if (window.va) window.va('event', { name: 'pageview', data: { page: PAGE_NAMES[page] || page } });
@@ -231,7 +233,7 @@ function navTo(page) {
 // Route from URL hash on load & back/forward
 function routeFromHash() {
   const hash = (location.hash || '').replace('#', '');
-  const validPages = ['beranda', 'hafalan', 'hafalanku', 'audio', 'sambung'];
+  const validPages = ['beranda', 'hafalan', 'hafalanku', 'audio', 'sambung', 'akun'];
   if (hash && validPages.includes(hash)) {
     navTo(hash);
   }
@@ -428,7 +430,7 @@ function initSupabase() {
       // Always clear local data on SIGNED_OUT, even if this tab thinks it was already logged out.
       sessionStorage.setItem('murajaah_auth_uid', '');
       clearLocalUserData();
-      if (_prevAuthUid) {
+      if (_prevAuthUid && !_accountDeleted) {
         window.location.reload();
       }
       return;
@@ -450,6 +452,7 @@ function initSupabase() {
           clearLocalUserData();
         }
       } catch(e) {}
+      showPendingInvitation(); // teman.js
     }
     hideLoading();
   }).catch(() => hideLoading());
@@ -472,8 +475,9 @@ async function doGoogleLogin() {
   }
 }
 
+let _accountDeleted = false; // diisi akun.js: jangan muat ulang sebelum layar "sudah dihapus" terbaca
+
 async function doLogout() {
-  toggleUserDropdown(false);
   // Clear local data BEFORE signOut so SIGNED_OUT event handler can't race
   try {
     clearLocalUserData();
@@ -524,7 +528,10 @@ async function onLoggedIn(user) {
   if (!hafalan.ok || !activity.ok) showToast('⚠️ Data belum bisa dimuat dari cloud. Cek koneksi kamu');
 
   renderHafalankuList(); // pesan "Kamu belum masuk" hilang
+  if (currentPage === 'akun') showAkunPage();
   refreshBeranda();
+  await loadCircle(); // teman.js
+  showPendingInvitation();
 }
 
 function onLoggedOut() {
@@ -533,13 +540,6 @@ function onLoggedOut() {
   setGreeting('');
   renderHafalankuList();
   refreshBeranda();
-}
-
-function showProfileInfo() {
-  toggleUserDropdown(false);
-  if (!currentUser) return;
-  const name = currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || '—';
-  showToast(`${name} · ${currentUser.email}`);
 }
 
 // Track the element that opened a modal so we can restore focus on close
@@ -650,22 +650,6 @@ function _announcePageChange(page) {
   announcer.textContent = '';
   setTimeout(() => { announcer.textContent = names[page] || page; }, 50);
 }
-function toggleUserDropdown(force) {
-  const dd = document.getElementById('user-dropdown');
-  const btn = document.getElementById('topbar-user');
-  if (force === false) dd.classList.remove('open');
-  else dd.classList.toggle('open');
-  // Sync ARIA state
-  if (btn) btn.setAttribute('aria-expanded', dd.classList.contains('open') ? 'true' : 'false');
-}
-document.addEventListener('click', e => {
-  if (!e.target.closest('#topbar-user')) {
-    const dd = document.getElementById('user-dropdown');
-    const btn = document.getElementById('topbar-user');
-    if (dd) dd.classList.remove('open');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
-  }
-});
 
 function hideLoading() {
   const el = document.getElementById('loading-overlay');
@@ -704,6 +688,7 @@ function trackDailyActivity(type) {
     dates.sort();
     localStorage.setItem('murajaah_activity_dates', JSON.stringify(dates));
     syncActivityToCloud();
+    loadCircle(); // teman ikut melihat lenteranya menyala
     queueCelebration();
     if (currentPage === 'beranda') refreshBeranda();
   }
@@ -789,6 +774,7 @@ function calcActivityStreak() {
 async function refreshBeranda() {
   renderHomeHero();
   renderTargetCard();
+  renderCircleCard();
   renderCalendar(getActivityDates());
 }
 
