@@ -2157,7 +2157,7 @@ function enterRetryMode(wrongWordIdx, heard){
   currentAyahIndex=wrongAyah;updateCurrentAyahHighlight();
   murojaah.mistakes.add(wrongWordIdx);
   murojaah.heard=heard;
-  setDot('rec','Mikrofon masih mendengarkan');
+  setDot('rec','Mikrofon menyala, langsung baca');
   renderMurojaahFoot();
   scrollToWord(wrongWord.el);
 }
@@ -2253,7 +2253,7 @@ function sambungRefWords(surah) {
   }
   return words;
 }
-// Nilai jawaban: 'benar' | 'hampir' (ayatnya benar, ada kata yang salah/terlewat)
+// Nilai jawaban: 'benar' | 'hampir' (ayatnya selesai, tapi 1 kata salah/terlewat; ayat panjang 1 per 10 kata)
 // | 'belum' | 'lanjut' (benar sejauh ini, tapi ayatnya belum selesai)
 function judgeSambung(words, targetIdx, tokens, finished) {
   const first = words.findIndex(w => w.ayahIndex === targetIdx);
@@ -2280,9 +2280,10 @@ function judgeSambung(words, targetIdx, tokens, finished) {
     return { ...base, outcome: !finished && repeatedPrompt ? 'lanjut' : 'belum' };
   }
   if (ok < read / 2) return { ...base, outcome: 'belum' };
-  if (read < total && !finished && !wrong) return { ...base, outcome: 'lanjut' };
+  const missed = wrong + count('missing'), allowed = Math.max(1, Math.floor(total / 10));
+  if (read < total && !finished && wrong <= allowed) return { ...base, outcome: 'lanjut' };
   if (!wrong && read === total && unsure <= Math.max(1, total * 0.25)) return { ...base, outcome: 'benar' };
-  return { ...base, outcome: !wrong || ok >= total / 2 ? 'hampir' : 'belum' };
+  return { ...base, outcome: missed <= allowed && ok + unsure > total / 2 ? 'hampir' : 'belum' };
 }
 // AKHIR PENILAIAN SAMBUNG
 
@@ -2913,12 +2914,6 @@ function saveEditSetoran() {
 
   closeEditSetoranModal();
   renderHafalankuList();
-  // Re-render full-list modal if open
-  const allModal = document.getElementById('all-recordings-modal');
-  if (allModal && allModal.classList.contains('open')) {
-    const openSurahNum = parseInt(allModal.dataset.surahNum);
-    if (openSurahNum === surahNum) renderAllRecordingsList(surahNum);
-  }
   showToast('✅ Rentang ayat diperbarui');
 }
 
@@ -2944,73 +2939,8 @@ async function confirmDeleteSetoran(surahNum, recIdx) {
   saveHafalankuData(data);
   renderHafalankuList();
   renderHomeHero();
-  // Re-render full-list modal if open
-  const allModal = document.getElementById('all-recordings-modal');
-  if (allModal && allModal.classList.contains('open')) {
-    const openSurahNum = parseInt(allModal.dataset.surahNum);
-    if (openSurahNum === surahNum) renderAllRecordingsList(surahNum);
-  }
   const audioDeleted = await deleteAudioFiles([rec.audioUrl]);
   showToast(audioDeleted ? 'Setoran dihapus' : '⚠️ Setoran dihapus, tapi file rekamannya belum terhapus');
-}
-
-// ── "Lihat Semua" modal showing all recordings ──
-function openAllRecordingsModal(surahNum) {
-  const modal = document.getElementById('all-recordings-modal');
-  modal.dataset.surahNum = surahNum;
-  const data = getHafalankuData();
-  const entry = data.find(d => d.surahNum === surahNum);
-  if (!entry) return;
-  const meta = JUZ_SURAHS[surahNum] || SURAHS[surahNum];
-  const surahName = meta ? meta.name : 'Surah ' + surahNum;
-  document.getElementById('all-recordings-title').textContent = `${surahNum}. ${surahName}`;
-  renderAllRecordingsList(surahNum);
-  modal.classList.add('open');
-  modal.setAttribute('aria-hidden', 'false');
-}
-
-function renderAllRecordingsList(surahNum) {
-  const data = getHafalankuData();
-  const entry = data.find(d => d.surahNum === surahNum);
-  const listEl = document.getElementById('all-recordings-list');
-  if (!entry || !entry.recordings || entry.recordings.length === 0) {
-    listEl.innerHTML = '<div class="hk-rec-empty">Belum ada setoran</div>';
-    document.getElementById('all-recordings-count').textContent = '0';
-    return;
-  }
-  // Show newest first (reverse order from storage)
-  const recs = entry.recordings;
-  document.getElementById('all-recordings-count').textContent = recs.length;
-
-  listEl.innerHTML = recs.map((r, idx) => {
-    // idx here is the real index in storage array
-    return `
-      <div class="hk-rec-item-v2">
-        <div class="hk-rec-item-row">
-          <div class="hk-rec-item-info">
-            <div class="hk-rec-item-range">Ayat ${r.from}–${r.to}</div>
-            <div class="hk-rec-item-date">${shortDate(r.date)}, ${durationText(r.duration)}</div>
-          </div>
-          <div class="hk-rec-item-actions">
-            <button class="hk-rec-action-btn" onclick="openEditSetoranModal(${surahNum},${idx})" aria-label="Edit rentang ayat" title="Edit ayat">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </button>
-            <button class="hk-rec-action-btn hk-rec-action-danger" onclick="confirmDeleteSetoran(${surahNum},${idx})" aria-label="Hapus setoran" title="Hapus">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>
-          </div>
-        </div>
-        ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" data-rec-url="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
-      </div>`;
-  }).reverse().join(''); // newest first
-  signRecordingPlayers(listEl.querySelectorAll('audio[data-rec-url]'));
-}
-
-function closeAllRecordingsModal(e) {
-  if (e && e.target !== e.currentTarget && !e.target.classList.contains('modal-close-btn')) return;
-  const modal = document.getElementById('all-recordings-modal');
-  modal.classList.remove('open');
-  modal.setAttribute('aria-hidden', 'true');
 }
 
 // Tampilan daftar dan detailnya ada di hafalanku.js

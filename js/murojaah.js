@@ -187,7 +187,7 @@ function setDot(state, text) {
   if (el) el.textContent = text;
 }
 function setMicOff() {
-  setDot('', readingProgress() || retryMode ? 'Dijeda. Tekan mikrofon untuk lanjut' : 'Tekan mikrofon, lalu mulai membaca');
+  setDot('', retryMode ? 'Mikrofon sedang mati' : readingProgress() ? 'Dijeda. Tekan mikrofon untuk lanjut' : 'Tekan mikrofon, lalu mulai membaca');
 }
 function onSurahComplete() {
   murojaah.done = true;
@@ -238,13 +238,14 @@ const listenFoot = () => `<div class="night-foot raised"><p class="night-status"
   <div class="talk-row"><button class="soft-btn" data-restart>${icon('restart', 18)}Ulangi</button>${micButton(sessionActive)}<button class="soft-btn" data-skip>${icon('skip', 18)}Lewati</button></div></div>`;
 const micButton = live => `<button class="gold-round${live ? ' live' : ''}" data-mic aria-pressed="${live}" aria-label="${live ? 'Berhenti dulu' : 'Mulai membaca'}">${icon(live ? 'stop' : 'mic', 30)}</button>`;
 function retryFoot() {
-  const word = allWords[retryCursor], heard = murojaah.heard;
-  return `<div class="result-sheet miss"><div class="result-head" role="alert"><i>${icon('close', 24)}</i><div><b>Ada yang keliru</b><small>Baca ulang dari awal ayat ${word.ayahN}.</small></div></div>
-    <div class="compare"><div><small>Terdengar</small>${heard ? `<p lang="ar" dir="rtl">${escapeHtml(heard)}</p>` : '<p class="missed">Kata ini terlewat</p>'}</div><div class="right"><small>Seharusnya</small><p lang="ar" dir="rtl">${ayahText({ words: [word.ref] })}</p></div></div>
-    <div class="button-row"><button class="btn-secondary" data-skip>Lewati ayat</button><button class="btn-secondary" data-guide aria-pressed="${guidePlaying}">${icon(guidePlaying ? 'stop' : 'sound', 18)}${guidePlaying ? 'Berhenti' : 'Dengar ayatnya'}</button></div>
-    ${guidePlaying ? '<p class="mic-line">Mikrofon menyala lagi setelah ini selesai</p>'
-      : sessionActive ? '<p class="mic-line on"><u></u><span data-status>Mikrofon masih mendengarkan</span></p>'
-      : `<p class="mic-line" data-status>${murojaahStatus}</p><button class="btn-primary" data-mic>${icon('mic', 18)}Baca ulang</button>`}</div>`;
+  const word = allWords[retryCursor], heard = murojaah.heard, ayah = `ayat ${word.ayahN}`;
+  const turn = (name, title, note) => `<div class="your-turn${name === 'mic' ? ' live' : ''}"><i>${icon(name, 22)}</i><div><b>${title}</b><small${name === 'mic' ? ' data-status' : ''}>${note}</small></div></div>`;
+  return `<div class="result-sheet miss"><div class="result-head" role="alert"><i>${icon('close', 24)}</i><div><b>${heard ? 'Ada kata yang keliru' : 'Ada kata yang terlewat'}</b><small>Di ${ayah}, yang ditandai merah</small></div></div>
+    <div class="compare"><div class="wrong"><small>Kamu baca</small>${heard ? `<p lang="ar" dir="rtl">${escapeHtml(heard)}</p>` : '<p class="missed">Tidak terdengar</p>'}</div><div class="right"><small>Yang benar</small><p lang="ar" dir="rtl">${ayahText({ words: [word.ref] })}</p></div></div>
+    ${guidePlaying ? turn('sound', `Dengarkan ${ayah} dulu`, 'Setelah ini giliranmu membaca')
+      : sessionActive ? turn('mic', `Baca ulang ${ayah} dari awal`, murojaahStatus)
+      : `<p class="mic-line" data-status>${murojaahStatus}</p><button class="btn-primary" data-mic>${icon('mic', 18)}Baca ulang ${ayah}</button>`}
+    <div class="button-row plain"><button class="text-btn" data-guide aria-pressed="${guidePlaying}">${icon(guidePlaying ? 'stop' : 'sound', 18)}${guidePlaying ? 'Berhenti' : 'Dengar ayat'}</button><button class="text-btn" data-skip>${icon('skip', 18)}Lewati ayat</button></div></div>`;
 }
 function doneFoot() {
   const { read, wrong, skipped, fluent } = readingResult(), total = murojaah.ayahs.length - murojaah.start;

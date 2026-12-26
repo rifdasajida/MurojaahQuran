@@ -24,12 +24,14 @@ function hafalanNote(h) {
   return h.lastReviewed ? `Diulang ${relativeDay(h.lastReviewed)}` : 'Belum pernah diulang';
 }
 
+// Ajakan masuk untuk tamu yang sudah punya hafalan; di halaman kosong cukup satu baris
 const guestNotice = () => currentUser ? '' :
-  `<div class="notice"><p><b>Kamu belum masuk</b>Hafalanmu cuma tersimpan di perangkat ini.</p><button data-login>Masuk</button></div>`;
+  `<div class="notice"><p><b>Simpan hafalanmu ke akun</b>Supaya tidak hilang kalau ganti HP.</p><button data-login>Masuk</button></div>`;
 
 const hafalanEmpty = () => `<div class="empty-state"><img src="img/hafalan-kosong.svg" width="210" height="231" alt="">
   <h3>Belum ada hafalan</h3><p>Pilih surah yang sedang kamu hafal, lalu setor bacaanmu ayat demi ayat.</p>
-  <button class="btn-primary" data-add>Tambah surah pertama</button></div>`;
+  <button class="btn-primary" data-add>Tambah surah pertama</button>${
+    currentUser ? '' : '<p class="login-line">Sudah pernah mencatat hafalan? <button class="text-btn" data-login>Masuk</button></p>'}</div>`;
 
 // Kartu surah yang belum selesai
 function learningCard(h) {
@@ -53,9 +55,9 @@ function hafalanListHtml(data) {
       ? `<div class="big-stats"><div><b>${data.reduce((sum, h) => sum + h.checkedAyahs.length, 0)}</b><span>ayat dihafal</span></div><div><b>${complete.length}</b><span>dari ${data.length} surah selesai</span></div></div>
         <button class="btn-gold" data-add>${icon('plus', 18)}Hafalan baru</button>`
       : '<p class="page-note">Catat hafalanmu, sedikit demi sedikit.</p>'}</div>
-    <div class="page-sheet">${guestNotice()}${data.length ? '' : hafalanEmpty()}${
+    <div class="page-sheet">${data.length ? '' : hafalanEmpty()}${
       learning.length ? `<h3 class="group-title">Sedang dihafal</h3>${learning.map(learningCard).join('')}` : ''}${
-      complete.length ? `<h3 class="group-title">Sudah hafal</h3><div class="soft-card">${complete.map(completeRow).join('')}</div>` : ''}</div>`;
+      complete.length ? `<h3 class="group-title">Sudah hafal</h3><div class="soft-card">${complete.map(completeRow).join('')}</div>` : ''}${data.length ? guestNotice() : ''}</div>`;
 }
 
 function ayahGrid(h) {
@@ -77,9 +79,9 @@ function durationText(seconds) {
   return m ? `${m} menit${s ? ` ${s} detik` : ''}` : `${s} detik`;
 }
 function recordingList(h) {
-  const latest = h.recordings.map((r, i) => ({ r, i })).reverse().slice(0, 3);
-  return `<div class="section-head"><h3>Rekaman</h3>${h.recordings.length > 3 ? `<button class="text-btn" data-all-recordings>Lihat semua ${h.recordings.length}</button>` : ''}</div>${
-    latest.length ? `<div class="recordings">${latest.map(({ r, i }) => {
+  const newest = h.recordings.map((r, i) => ({ r, i })).reverse();
+  return `<div class="section-head"><h3>Rekaman</h3>${newest.length ? `<span>${newest.length} rekaman</span>` : ''}</div>${
+    newest.length ? `<div class="recordings">${newest.map(({ r, i }) => {
       const range = r.from === r.to ? r.from : `${r.from}–${r.to}`;
       return `<div><button class="play-btn" data-play="${i}" aria-label="Putar rekaman ayat ${range}"${r.audioUrl ? '' : ' disabled'}>${icon('play', 18)}</button>
         <div class="recording-info"><b>Ayat ${range}</b><small>${shortDate(r.date)}, ${r.audioUrl ? durationText(r.duration) : 'tanpa suara'}</small>${
@@ -160,7 +162,6 @@ document.getElementById('hafalanku-root').addEventListener('click', e => {
   else if (d.edit) openEditSetoranModal(hkDetailSurah, +d.edit);
   else if (d.delete) confirmDeleteSetoran(hkDetailSurah, +d.delete);
   else if ('allAyahs' in d) { hkShowAllAyahs = !hkShowAllAyahs; renderHafalankuList(); }
-  else if ('allRecordings' in d) openAllRecordingsModal(hkDetailSurah);
   else if ('remove' in d) removeHafalanSurah(hkDetailSurah);
 });
 
