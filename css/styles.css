@@ -333,7 +333,7 @@ body {
 ══════════════════════════════════════════ */
 .beranda-scroll { padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 14px; }
 
-/* Greeting + psych trigger */
+/* Greeting */
 .greeting-card {
   background: linear-gradient(135deg, var(--accent), var(--accent-dark));
   border-radius: 20px;
@@ -342,108 +342,8 @@ body {
   position: relative;
   overflow: hidden;
 }
-.greeting-card::before {
-  content: 'مراجعة';
-  position: absolute; right: -10px; bottom: -20px;
-  font-family: 'Amiri', serif;
-  font-size: 80px; color: rgba(255,255,255,0.08);
-  pointer-events: none; line-height: 1;
-}
 .greeting-name { font-size: 20px; font-weight: 800; margin-bottom: 2px; letter-spacing: -0.3px; }
 .greeting-sub { font-size: 13px; color: rgba(255,255,255,0.75); margin-bottom: 16px; }
-.greeting-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.gstat {
-  background: rgba(255,255,255,0.12);
-  border-radius: 12px; padding: 12px;
-  backdrop-filter: blur(4px);
-}
-.gstat-val { font-size: 22px; font-weight: 800; line-height: 1; }
-.gstat-lbl { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 2px; }
-
-/* Psych trigger */
-.psych-banner {
-  background: #FFF8E6;
-  border: 1.5px solid rgba(224,123,42,0.25);
-  border-radius: 14px;
-  padding: 14px 16px;
-  display: flex; align-items: center; gap: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.psych-banner:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(224,123,42,0.1); }
-.psych-banner.hidden { display: none; }
-.psych-icon {
-  width: 40px; height: 40px; flex-shrink: 0;
-  background: rgba(224,123,42,0.1);
-  border-radius: 10px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 20px;
-}
-.psych-text { flex: 1; }
-.psych-title { font-size: 13px; font-weight: 700; color: #8A5000; margin-bottom: 2px; }
-.psych-sub { font-size: 12px; color: #6B4000; line-height: 1.4; }
-.psych-arrow { color: #8A5000; flex-shrink: 0; }
-
-/* Milestone / istiqomah banners */
-.milestone-stack { display: flex; flex-direction: column; gap: 10px; }
-.milestone-card {
-  border-radius: 14px;
-  padding: 14px 16px;
-  display: flex; align-items: center; gap: 12px;
-  position: relative; overflow: hidden;
-  border: 1.5px solid;
-  transition: transform 0.2s;
-  cursor: default;
-}
-.milestone-card::before {
-  content: attr(data-ar);
-  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
-  font-family: 'Amiri', serif;
-  font-size: 36px; opacity: 0.07; pointer-events: none;
-  color: currentColor;
-}
-.milestone-card.done {
-  background: linear-gradient(135deg, rgba(45,155,111,0.08), rgba(45,155,111,0.03));
-  border-color: rgba(45,155,111,0.3);
-}
-.milestone-card.active {
-  background: linear-gradient(135deg, #FFF8E6, #FFF3D6);
-  border-color: rgba(224,123,42,0.35);
-  animation: milestone-pulse 3s ease-in-out infinite;
-}
-.milestone-card.locked {
-  background: var(--surface2);
-  border-color: var(--border);
-  opacity: 0.65;
-}
-@keyframes milestone-pulse {
-  0%,100% { box-shadow: 0 0 0 0 rgba(224,123,42,0); }
-  50% { box-shadow: 0 0 0 4px rgba(224,123,42,0.12); }
-}
-.milestone-icon {
-  width: 42px; height: 42px; flex-shrink: 0;
-  border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 22px;
-}
-.milestone-card.done .milestone-icon { background: rgba(45,155,111,0.12); }
-.milestone-card.active .milestone-icon { background: rgba(224,123,42,0.12); }
-.milestone-card.locked .milestone-icon { background: var(--surface2); filter: grayscale(1); }
-.milestone-body { flex: 1; min-width: 0; }
-.milestone-title { font-size: 13px; font-weight: 700; color: var(--text); }
-.milestone-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
-.milestone-progress-wrap { margin-top: 6px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
-.milestone-progress-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
-.milestone-card.done .milestone-progress-fill { background: var(--accent); }
-.milestone-card.active .milestone-progress-fill { background: linear-gradient(90deg, #E07B2A, #F0A040); }
-.milestone-card.locked .milestone-progress-fill { background: var(--muted2); }
-.milestone-badge {
-  font-size: 11px; font-weight: 700; padding: 3px 8px;
-  border-radius: 100px; flex-shrink: 0; letter-spacing: 0.3px;
-}
-.milestone-card.done .milestone-badge { background: rgba(45,155,111,0.12); color: var(--accent); }
-.milestone-card.active .milestone-badge { background: rgba(224,123,42,0.15); color: #8A5000; }
-.milestone-card.locked .milestone-badge { background: var(--surface2); color: var(--muted2); }
 
 /* Streak row */
 .streak-row {
@@ -507,10 +407,6 @@ body {
   font-size: 11px;
   flex-direction: column;
   gap: 0;
-  line-height: 1;
-}
-.cal-day.has-setoran .cal-check {
-  font-size: 11px;
   line-height: 1;
 }
 .cal-day.today.has-setoran {
@@ -1002,24 +898,6 @@ body.page-hafalan-active #app {
 .hafalanku-page { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 
 /* Beranda summary card */
-.hafalanku-summary {
-  background: var(--surface);
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  padding: 16px;
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.hafalanku-summary:hover { border-color: rgba(45,155,111,0.3); transform: translateY(-1px); }
-.hafalanku-summary-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.hafalanku-summary-title { font-size: 14px; font-weight: 800; color: var(--text); }
-.hafalanku-summary-count { font-size: 12px; color: var(--accent); font-weight: 700; font-family: var(--font-mono); }
-.hafalanku-summary-bar { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
-.hafalanku-summary-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #3DC98F); border-radius: 3px; transition: width 0.6s ease; }
-.hafalanku-summary-stats { display: flex; gap: 16px; }
-.hafalanku-summary-stat { font-size: 12px; color: var(--muted); }
-.hafalanku-summary-stat strong { color: var(--text); font-weight: 800; }
 
 /* Tambah hafalan modal-card */
 .hafalanku-add-card {

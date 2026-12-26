@@ -179,11 +179,14 @@ const PAGE_NAMES = {
   beranda: 'Beranda',
   hafalan: 'Murojaah',
   hafalanku: 'Hafalanku',
-  audio: 'Dengarkan Ayat',
+  audio: 'Ulang Audio',
   sambung: 'Sambung Ayat'
 };
 
 function navTo(page) {
+  // Tinggalkan Murojaah: matikan mic supaya tidak terus mendengarkan di halaman lain
+  if (currentPage === 'hafalan' && page !== 'hafalan' && sessionActive) stopSession();
+  closeStreakScreens(false);
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => {
     n.classList.remove('active');
@@ -195,6 +198,7 @@ function navTo(page) {
     navBtn.classList.add('active');
     navBtn.setAttribute('aria-current', 'page');
   }
+  moveNavMarker();
   document.getElementById('app').scrollTop = 0;
   currentPage = page;
   // Toggle body class so CSS can lock #app scrolling for the Mode Murajaah page
@@ -208,7 +212,7 @@ function navTo(page) {
   }
   if (page === 'beranda') refreshBeranda();
   if (page === 'setoran') refreshRiwayat();
-  if (page === 'hafalanku') { renderHafalankuList(); renderHafalankuBeranda(); }
+  if (page === 'hafalanku') renderHafalankuList();
   // Track pageview for Vercel Analytics
   try {
     if (window.va) window.va('event', { name: 'pageview', data: { page: PAGE_NAMES[page] || page } });
@@ -222,6 +226,7 @@ function navTo(page) {
       page_path: '/' + page
     });
   } catch(e) {}
+  celebrateReading();
 }
 
 // Route from URL hash on load & back/forward
@@ -502,13 +507,13 @@ async function onLoggedIn(user) {
   document.getElementById('topbar-username').textContent = name.length > 12 ? name.substring(0,11)+'…' : name;
   document.getElementById('topbar-user').style.display = 'flex';
   document.getElementById('topbar-login-btn').style.display = 'none';
-  document.getElementById('greeting-name').textContent = `Assalamualaikum, ${name.split(' ')[0]} 👋`;
+  setGreeting(name.split(' ')[0]);
 
   // Gagal memuat TIDAK sama dengan "belum punya data": jangan kirim apa pun ke cloud.
   const hafalan = await loadHafalankuFromCloud();
   if (hafalan.ok) {
     renderHafalankuList();
-    renderHafalankuBeranda();
+    renderHomeHero();
     if (hafalan.needsUpload) syncHafalankuToCloud();
   }
 
@@ -529,8 +534,8 @@ async function onLoggedIn(user) {
 function onLoggedOut() {
   document.getElementById('topbar-user').style.display = 'none';
   document.getElementById('topbar-login-btn').style.display = 'flex';
-  document.getElementById('greeting-name').textContent = 'Assalamualaikum 👋';
-  updateStreakUI(0, 0);
+  setGreeting('');
+  refreshBeranda();
 }
 
 function showProfileInfo() {
@@ -630,7 +635,7 @@ function _announcePageChange(page) {
     beranda: 'Halaman Beranda',
     hafalan: 'Halaman Mode Murojaah',
     hafalanku: 'Halaman Hafalanku',
-    audio: 'Halaman Dengarkan Ayat',
+    audio: 'Halaman Ulang Audio',
     sambung: 'Halaman Sambung Ayat',
     setoran: 'Halaman Setor Hafalan',
   };
@@ -675,8 +680,9 @@ function hideLoading() {
 //  BERANDA
 // ════════════════════════════════════════════════════════════
 function initBeranda() {
-  renderCalendar();
+  refreshBeranda();
   renderDailyQuote();
+  moveNavMarker();
 }
 
 function renderDailyQuote() {
@@ -701,6 +707,7 @@ function trackDailyActivity(type) {
     dates.sort();
     localStorage.setItem('murajaah_activity_dates', JSON.stringify(dates));
     syncActivityToCloud();
+    queueCelebration();
     if (currentPage === 'beranda') refreshBeranda();
   }
 }
@@ -783,188 +790,9 @@ function calcActivityStreak() {
 }
 
 async function refreshBeranda() {
-  const actDates = getActivityDates();
-  const { streak, total } = calcActivityStreak();
-  updateStreakUI(streak, total);
-  checkPsychTrigger(actDates);
-  renderCalendar(actDates);
-  renderMilestones(streak, total);
-  renderHafalankuBeranda();
-}
-
-function calcStreak(list) {
-  const total = list.length;
-  if (!total) return { streak: 0, total: 0 };
-  const dates = [...new Set(list.map(s => s.date))].sort().reverse();
-  let streak = 0;
-  let d = new Date(); d.setHours(0,0,0,0);
-  for (const dateStr of dates) {
-    const ds = new Date(dateStr); ds.setHours(0,0,0,0);
-    const diff = Math.round((d - ds) / 86400000);
-    if (diff === 0 || diff === 1) { streak++; d = ds; }
-    else break;
-  }
-  return { streak, total };
-}
-
-function updateStreakUI(streak, total) {
-  document.getElementById('stat-streak').textContent = streak;
-  document.getElementById('stat-total').textContent = total;
-  document.getElementById('streak-val').textContent = streak;
-  document.getElementById('total-setoran-val').textContent = total;
-}
-
-function checkPsychTrigger(list) {
-  const banner = document.getElementById('psych-banner');
-  const today = localDateStr();
-  const hasToday = list.includes ? list.includes(today) : list.some(s => s.date === today);
-  if (hasToday) { banner.classList.add('hidden'); return; }
-  
-  const hour = new Date().getHours();
-  let title, sub, icon;
-  if (hour < 12) {
-    icon = '🌅';
-    title = 'Mulai hari dengan murajaah!';
-    sub = 'Pagi adalah waktu terbaik. Tap untuk mulai sekarang.';
-  } else if (hour < 17) {
-    icon = '⏰';
-    title = 'Belum aktif hari ini';
-    sub = 'Jangan putus streakmu! Luangkan 5 menit untuk murajaah.';
-  } else {
-    icon = '🌙';
-    title = 'Hari hampir berakhir!';
-    sub = 'Yuk segera murojaah. Luangkan waktu 5 menit saja untuk jaga keistiqomahanmu. Semangat!';
-  }
-  document.getElementById('psych-icon').textContent = icon;
-  document.getElementById('psych-title').textContent = title;
-  document.getElementById('psych-sub').textContent = sub;
-  banner.classList.remove('hidden');
-}
-
-let _milestoneIdx = 0;
-let _milestoneTimer = null;
-let _milestoneCards = [];
-
-function renderMilestones(streak, total) {
-  const el = document.getElementById('milestone-stack');
-  if (!el) return;
-
-  const STREAK_MS = [
-    { days: 3,   icon: '🌱', label: '3 Hari Istiqomah',   arabic: 'البداية',
-      motivActive: n => `${n} hari lagi — yuk bangun kebiasaan baik!`,
-      motivDone: 'Hebat! Kamu sudah mulai istiqomah 🌱' },
-    { days: 7,   icon: '🔥', label: '7 Hari Istiqomah',   arabic: 'أسبوع',
-      motivActive: n => `${n} hari lagi — satu pekan penuh menanti!`,
-      motivDone: 'Allahumma barik! Satu pekan istiqomah 🔥' },
-    { days: 14,  icon: '⚡', label: '14 Hari Istiqomah',  arabic: 'عادة',
-      motivActive: n => `${n} hari lagi — kebiasaan sedang terbentuk!`,
-      motivDone: 'Dua pekan — kebiasaan sudah tertanam ⚡' },
-    { days: 30,  icon: '🏆', label: '30 Hari Istiqomah',  arabic: 'شهر',
-      motivActive: n => `${n} hari lagi — satu bulan hampir tercapai!`,
-      motivDone: 'Masyaa Allah! Satu bulan penuh 🏆' },
-    { days: 60,  icon: '💎', label: '60 Hari Istiqomah',  arabic: 'ثبات',
-      motivActive: n => `${n} hari lagi — kamu luar biasa!`,
-      motivDone: 'Dua bulan! Kamu hafidz sejati 💎' },
-    { days: 100, icon: '👑', label: '100 Hari Istiqomah', arabic: 'إتقان',
-      motivActive: n => `${n} hari lagi — 100 hari menanti!`,
-      motivDone: 'Subhanallah! 100 hari istiqomah 👑' },
-  ];
-  const TOTAL_MS = [
-    { count: 10,  icon: '📖', label: '10 Setoran',
-      motivActive: n => `${n} setoran lagi — terus semangat!`,
-      motivDone: '10 setoran tercapai! Konsisten terus ya 📖' },
-    { count: 50,  icon: '📚', label: '50 Setoran',
-      motivActive: n => `${n} setoran lagi — hafalan makin kuat!`,
-      motivDone: '50 setoran! Hafalan makin kokoh 📚' },
-    { count: 100, icon: '🎓', label: '100 Setoran',
-      motivActive: n => `${n} setoran lagi — menuju 100!`,
-      motivDone: 'Subhanallah! 100 kali murajaah 🎓' },
-  ];
-
-  // Build pool: hanya 1 done terakhir + 1 active + 1 total active
-  const cards = [];
-
-  // Last achieved streak milestone
-  const lastDone = [...STREAK_MS].reverse().find(m => streak >= m.days);
-  if (lastDone) {
-    cards.push({ icon: lastDone.icon, label: lastDone.label, arabic: lastDone.arabic,
-      state: 'done', badge: '✓ Tercapai', pct: 100, sub: lastDone.motivDone });
-  }
-
-  // Next streak target
-  const nextStreak = STREAK_MS.find(m => streak < m.days);
-  if (nextStreak) {
-    const pct = Math.round((streak / nextStreak.days) * 100);
-    cards.push({ icon: nextStreak.icon, label: nextStreak.label, arabic: nextStreak.arabic,
-      state: 'active', badge: `${streak}/${nextStreak.days} hari`,
-      pct, sub: nextStreak.motivActive(nextStreak.days - streak) });
-  } else {
-    // All streak milestones done — show champion card
-    cards.push({ icon: '👑', label: 'Semua target streak tercapai!', arabic: 'إتقان',
-      state: 'done', badge: '✓ Semua', pct: 100,
-      sub: 'Masyaa Allah — kamu sudah melampaui 100 hari istiqomah!' });
-  }
-
-  // Total setoran cards removed — streak only
-
-  _milestoneCards = cards;
-
-  // Stop old timer
-  if (_milestoneTimer) { clearInterval(_milestoneTimer); _milestoneTimer = null; }
-
-  // Clamp index
-  _milestoneIdx = _milestoneIdx % cards.length;
-
-  _renderOneMilestone(el);
-
-  // Auto-rotate every 4s if more than 1 card
-  if (cards.length > 1) {
-    _milestoneTimer = setInterval(() => {
-      _milestoneIdx = (_milestoneIdx + 1) % _milestoneCards.length;
-      const el2 = document.getElementById('milestone-stack');
-      if (el2) _renderOneMilestone(el2);
-    }, 4000);
-  }
-}
-
-function _renderOneMilestone(el) {
-  const cards = _milestoneCards;
-  if (!cards.length) { el.innerHTML = ''; return; }
-  const m = cards[_milestoneIdx];
-  const dots = cards.length > 1
-    ? `<div style="display:flex;gap:5px;justify-content:center;margin-top:10px">
-        ${cards.map((_,i) => `<div style="width:${i===_milestoneIdx?16:6}px;height:6px;border-radius:3px;background:${i===_milestoneIdx?'var(--accent)':'var(--border)'};transition:all 0.3s"></div>`).join('')}
-       </div>`
-    : '';
-  el.innerHTML = `
-    <div class="milestone-card ${m.state}" data-ar="${m.arabic}" onclick="_milestoneNext()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();_milestoneNext()}" role="button" tabindex="0" aria-label="Milestone: ${escapeHtml(m.label)}, ${m.pct} persen selesai" style="cursor:pointer">
-      <div class="milestone-icon" aria-hidden="true">${m.icon}</div>
-      <div class="milestone-body">
-        <div class="milestone-title">${m.label}</div>
-        <div class="milestone-sub">${m.sub}</div>
-        <div class="milestone-progress-wrap" role="progressbar" aria-valuenow="${m.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress ${escapeHtml(m.label)}">
-          <div class="milestone-progress-fill" style="width:${m.pct}%"></div>
-        </div>
-      </div>
-      <div class="milestone-badge" aria-hidden="true">${m.badge}</div>
-    </div>
-    ${dots}`;
-}
-
-function _milestoneNext() {
-  if (!_milestoneCards.length) return;
-  _milestoneIdx = (_milestoneIdx + 1) % _milestoneCards.length;
-  const el = document.getElementById('milestone-stack');
-  if (el) _renderOneMilestone(el);
-  // Reset auto-rotate timer
-  if (_milestoneTimer) { clearInterval(_milestoneTimer); _milestoneTimer = null; }
-  if (_milestoneCards.length > 1) {
-    _milestoneTimer = setInterval(() => {
-      _milestoneIdx = (_milestoneIdx + 1) % _milestoneCards.length;
-      const el2 = document.getElementById('milestone-stack');
-      if (el2) _renderOneMilestone(el2);
-    }, 4000);
-  }
+  renderHomeHero();
+  renderTargetCard();
+  renderCalendar(getActivityDates());
 }
 
 // Calendar state — tracks which month is currently displayed
@@ -1028,10 +856,9 @@ function renderCalendar(setoranDates = []) {
     if (isCurrentMonth && d === todayDate) el.classList.add('today');
     if (setoranDates.includes(dateStr)) {
       el.classList.add('has-setoran');
-      el.innerHTML = `${d}<span class="cal-check">✓</span>`;
-    } else {
-      el.textContent = d;
+      el.setAttribute('aria-label', `${d}, aktif`);
     }
+    el.textContent = d;
     grid.appendChild(el);
   }
 }
@@ -2060,7 +1887,20 @@ function setMicOff(){
 // ════════════════════════════════════════════════════════════
 //  SESSION CONTROL
 // ════════════════════════════════════════════════════════════
-function toggleSession(){if(sessionActive)stopSession();else startSession();}
+function toggleSession(){
+  if(!sessionActive){startSession();return;}
+  stopSession();
+  celebrateReading();
+}
+// Ayat yang selesai dibaca sejak apresiasi terakhir, untuk isi pesannya
+let ayahsRead=new Set();
+function celebrateReading(){
+  const read=[...ayahsRead];
+  ayahsRead.clear();
+  const surahs=[...new Set(read.map(k=>k.split(':')[0]))];
+  const where=surahs.length===1?' '+JUZ_SURAHS[surahs[0]].name:'';
+  return celebrateIfPending(read.length?`${read.length} ayat${where} sudah dibaca`:'Kegiatan hari ini sudah tercatat');
+}
 // Pesan untuk error pengenalan suara yang tidak akan hilang dengan mencoba lagi
 function speechErrorText(code){
   const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -2098,8 +1938,6 @@ function startSession(){
   if(!SR){showToast('❌ Browser tidak mendukung speech recognition');return;}
   if(!setupRec()){showToast('❌ Gagal setup mikrofon');return;}
   sessionActive=true;transcriptBuffer=[];lastTranscriptTime=Date.now();sessionRunStart=cursor;
-  // Track activity
-  trackDailyActivity('murojaah');
 
   // Sesi baru: jangan bawa sisa sesi sebelumnya
   window._lastProcessedText=null;
@@ -2409,6 +2247,9 @@ function processTokensStream(rawTokens){
 
   if(checkAyahComplete(startAyahIdx)){
     playCorrectSound();
+    const lastDone=cursor<allWords.length?allWords[cursor].ayahIndex-1:allWords[allWords.length-1].ayahIndex;
+    for(let i=startAyahIdx;i<=lastDone;i++)ayahsRead.add(currentSurah+':'+i);
+    trackDailyActivity('murojaah');
     sessionRunStart=cursor;
     const newAyah=cursor<allWords.length?allWords[cursor].ayahIndex:currentAyahIndex;
     if(newAyah!==currentAyahIndex){currentAyahIndex=newAyah;updateCurrentAyahHighlight();}
@@ -2562,7 +2403,9 @@ async function playWrongWordAudio(){
 
 function onSurahComplete(){
   stopSession();setDot('ok','\uD83C\uDF89 Selesai!');
-  showToast('Masyaa Allah! 🌙 Surah selesai!');
+  const shown=celebrateIfPending(`Selesai mengulang ${JUZ_SURAHS[currentSurah].name}`);
+  ayahsRead.clear();
+  if(!shown)showToast('Masyaa Allah! 🌙 Surah selesai!');
 }
 
 // ════════════════════════════════════════════════════════════
@@ -3393,6 +3236,7 @@ function judgeSambung(words, targetIdx, tokens, finished) {
 // AKHIR PENILAIAN SAMBUNG
 
 function showSambungResult(result, refWords) {
+  trackDailyActivity('sambung');
   const resultEl = document.getElementById('sambung-result-ar');
   const nextBtn = document.getElementById('sambung-next-btn');
   const flagged = result.marks.filter(m => m !== 'ok').length;
@@ -3467,6 +3311,7 @@ function stopSambungMode() {
   if (g('sambung-captured-row')) g('sambung-captured-row').style.display = 'none';
   if (g('sambung-captured-ar')) { g('sambung-captured-ar').textContent = '—'; g('sambung-captured-ar').style.color = 'var(--muted2)'; }
   setDotSambung('', 'Selesai');
+  celebrateReading();
 }
 function stopSambung() { stopSambungMode(); }
 function stopSambungNew() { stopSambungMode(); }
@@ -3515,7 +3360,7 @@ function setMurojaahMode(mode) {
     if (ctxText) ctxText.textContent = 'Yuk ulang hafalan kamu dengan klik tombol mic di bawah.';
     if (currentPage === 'hafalan') showToast('Mode Murojaah — tap kata untuk mengintip');
     // NOTE: Do NOT trackDailyActivity here — switching to Mode Murojaah is not user activity.
-    // Activity is tracked in startSession() when user actually presses mic to start reciting.
+    // Aktivitas dicatat di processTokensStream(), saat 1 ayat selesai dibaca.
   } else {
     mushaf.classList.remove('mode-uji');
     bacaBtn.classList.add('active');
@@ -3773,7 +3618,7 @@ function syncHafalankuToCloud() {
         const cloud = await loadHafalankuFromCloud();
         if (!cloud.ok) throw new Error('Data cloud belum bisa dimuat');
         renderHafalankuList();
-        renderHafalankuBeranda();
+        renderHomeHero();
       }
       if (currentUser?.id !== userId) return;
       const dirtyMark = localStorage.getItem('murajaah_hafalanku_dirty');
@@ -3927,7 +3772,7 @@ function doAddHafalanSurah(surahNum) {
   });
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
   showToast('✅ Surah ditambahkan!');
 }
 
@@ -3960,7 +3805,7 @@ async function removeHafalanSurah(surahNum) {
   data = data.filter(d => d.surahNum !== surahNum);
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
   const audioDeleted = await deleteAudioFiles(removed.flatMap(d => (d.recordings || []).map(r => r.audioUrl)));
   showToast(audioDeleted ? 'Surah dihapus' : '⚠️ Surah dihapus, tapi file rekamannya belum terhapus');
 }
@@ -4252,14 +4097,18 @@ async function saveHkRecording() {
 
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
   trackDailyActivity('hafalan');
 
   // Close modal
   document.getElementById('hk-rec-modal').classList.remove('open');
-  showToast(currentUser
-    ? `✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`
-    : `✅ Ayat ${from}–${to} tercatat. Masuk supaya rekamannya ikut tersimpan`);
+  const guestNote = currentUser ? '' : 'Masuk supaya rekamannya ikut tersimpan.';
+  const surahName = (JUZ_SURAHS[surahNum] || SURAHS[surahNum]).name;
+  if (!celebrateIfPending(`${surahName} ayat ${from}–${to} masuk hafalanmu`, guestNote)) {
+    showToast(currentUser
+      ? `✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`
+      : `✅ Ayat ${from}–${to} tercatat. Masuk supaya rekamannya ikut tersimpan`);
+  }
   playCorrectSound();
 }
 
@@ -4450,7 +4299,7 @@ async function confirmDeleteSetoran(surahNum, recIdx) {
   recomputeCheckedAyahs(entry);
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
   // Re-render full-list modal if open
   const allModal = document.getElementById('all-recordings-modal');
   if (allModal && allModal.classList.contains('open')) {
@@ -4650,41 +4499,11 @@ function createHafalankuEmpty() {
   return div;
 }
 
-function renderHafalankuBeranda() {
-  const data = getHafalankuData();
-  const card = document.getElementById('hafalanku-beranda');
-  if (data.length === 0) {
-    card.style.display = 'none';
-    return;
-  }
-  card.style.display = 'block';
-
-  let totalAyahs = 0, totalChecked = 0, totalRecs = 0;
-  data.forEach(entry => {
-    const meta = JUZ_SURAHS[entry.surahNum] || SURAHS[entry.surahNum];
-    const count = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 0;
-    totalAyahs += count;
-    totalChecked += entry.checkedAyahs ? entry.checkedAyahs.length : 0;
-    totalRecs += entry.recordings ? entry.recordings.length : 0;
-  });
-
-  const pct = totalAyahs > 0 ? Math.round((totalChecked / totalAyahs) * 100) : 0;
-  document.getElementById('hk-beranda-count').textContent = data.length + ' surah';
-  document.getElementById('hk-beranda-fill').style.width = pct + '%';
-  document.getElementById('hk-beranda-ayat').textContent = totalChecked;
-  document.getElementById('hk-beranda-total').textContent = totalAyahs;
-  // Sync ARIA progress values for screen readers
-  const progressWrap = document.getElementById('hk-beranda-progress');
-  if (progressWrap) {
-    progressWrap.setAttribute('aria-valuenow', pct);
-    progressWrap.setAttribute('aria-label', `Progress hafalan keseluruhan ${pct} persen, ${totalChecked} dari ${totalAyahs} ayat`);
-  }
-}
 
 function initHafalankuPage() {
   populateSurahSel('hk-add-surah-sel', 114);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
 }
 
 
