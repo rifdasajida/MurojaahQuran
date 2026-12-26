@@ -1,13 +1,13 @@
 // ════════════════════════════════════════════════════════════
-//  PENGIRIM NOTIFIKASI: Ingatkan & Semangati
+//  PENGIRIM NOTIFIKASI: Ingatkan & Apresiasi
 //  Supabase Edge Function bernama "pengingat". JavaScript biasa, tanpa pustaka luar.
 //  { action: 'key' }                               -> { key }   kunci publik untuk mendaftarkan perangkat
-//  { members: [id], kind: 'ingat' | 'semangat', message: 'isi pesan', today: tanggal } -> { recorded, pushed }
+//  { members: [id], kind: 'ingat' | 'apresiasi', message: 'isi pesan', today: tanggal } -> { recorded, pushed }
 //  Siapa boleh mengirim ke siapa diputuskan di supabase/pengingat.sql (nudge_send).
 // ════════════════════════════════════════════════════════════
 
 const SITE = 'https://smartmurojaahquran.vercel.app';
-const TITLES = { ingat: 'mengingatkanmu', semangat: 'menyemangatimu' };
+const KINDS = ['ingat', 'apresiasi'];
 const TTL = 6 * 3600; // detik. Lewat dari ini, pengingat hari ini sudah tidak berguna
 
 const utf8 = (s) => new TextEncoder().encode(s);
@@ -100,7 +100,7 @@ export function createHandler(env) {
       const keys = await getKeys();
       if (action === 'key') return reply({ key: keys.publicKey });
 
-      if (!Array.isArray(members) || members.length > 9 || !Object.hasOwn(TITLES, kind)) return reply({ error: 'BAD_REQUEST' }, 400);
+      if (!Array.isArray(members) || members.length > 9 || !KINDS.includes(kind)) return reply({ error: 'BAD_REQUEST' }, 400);
       const text = String(message ?? '').replace(/[\p{Cc}\s]+/gu, ' ').trim();
       if (!text || [...text].length > 100) return reply({ error: 'BAD_REQUEST' }, 400);
       const nudges = await rpc('nudge_send', { p_user: user.id, p_members: members, p_kind: kind, p_message: text, p_today: today });
@@ -108,7 +108,7 @@ export function createHandler(env) {
       const gone = [];
       const results = await Promise.all(nudges.flatMap((n) => n.devices.map(async (device) => {
         try {
-          const res = await push(device, { title: `${n.from} ${TITLES[kind]}`, body: text }, keys);
+          const res = await push(device, { from: n.from, kind, text }, keys);
           if (res.status === 404 || res.status === 410) gone.push(device.endpoint);
           else if (!res.ok) console.error('Push ditolak:', res.status, await res.text());
           return res.ok;

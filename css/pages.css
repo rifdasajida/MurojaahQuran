@@ -384,6 +384,7 @@
 .nudge-sent { flex: none; font-size: 13px; font-style: normal; font-weight: 600; color: var(--muted); }
 .nudge-inbox > div { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .nudge-inbox b { display: block; font-size: 15px; letter-spacing: -.2px; }
+.nudge-inbox .text-btn { margin: 6px 0 -8px; font-family: var(--font); }
 .nudge-inbox small { font-size: 13px; color: var(--muted); }
 .push-offer > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 14px; }
 .nudge-texts { display: grid; gap: 8px; margin-top: 14px; }

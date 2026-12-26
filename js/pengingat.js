@@ -1,12 +1,12 @@
 // ════════════════════════════════════════════════════════════
-//  INGATKAN & SEMANGATI, plus notifikasi push
+//  INGATKAN & APRESIASI, plus notifikasi push
 //  Teman yang notifikasinya aktif dikirimi push. Yang belum, lewat WhatsApp.
 //  Server: supabase/pengingat.sql dan supabase/functions/pengingat
 // ════════════════════════════════════════════════════════════
 // Pilihan pesan siap pakai. Pengirim juga bisa mengetik sendiri.
 const NUDGE_TEXTS = {
   ingat: ['Yuk murojaah bestie, 5 menit aja', 'Sudah waktunya murojaah nih sobat, semangat!', 'Lentera murojaahmu belum nyala nih, yuk ditunggu yaa'],
-  semangat: ['Barakallahu fiik', 'Masyaa Allah, semangat terus', 'Senang murojaah bareng kamu'],
+  apresiasi: ['Barakallahu fiik', 'Masyaa Allah, semangat terus', 'Senang murojaah bareng kamu'],
 };
 const NUDGE_LATER = 'murajaah_notif_nanti';
 
@@ -95,18 +95,23 @@ async function forgetPush() {
 }
 
 // ── Tampilan di tab Teman ──
-const nudgeKind = m => m.read ? 'semangat' : 'ingat';
+const nudgeKind = m => m.read ? 'apresiasi' : 'ingat';
 function nudgeButton(m) {
   const info = _nudge?.members[m.id];
   if (!info?.allow || m.paused) return '';
   if (info.sent.includes(nudgeKind(m))) return '<em class="nudge-sent">Terkirim</em>';
-  return `<button class="nudge-btn${m.read ? ' soft' : ''}" data-circle="nudge" data-to="${m.id}" aria-label="${m.read ? 'Semangati' : 'Ingatkan'} ${escapeHtml(m.name)}">${m.read ? 'Semangati' : 'Ingatkan'}</button>`;
+  return `<button class="nudge-btn${m.read ? ' soft' : ''}" data-circle="nudge" data-to="${m.id}" aria-label="${m.read ? 'Apresiasi' : 'Ingatkan'} ${escapeHtml(m.name)}">${m.read ? 'Apresiasi' : 'Ingatkan'}</button>`;
 }
 
+// Apresiasi lebih dulu, lalu pengingat. Yang tampil 3, sisanya dibuka lewat tombol.
+const NUDGE_SHOWN = 3;
+let _allNudges = false;
 function receivedNudges() {
-  if (!_nudge?.received.length) return '';
-  return `<section class="nudge-inbox"><h3>Pesan hari ini</h3>${_nudge.received.map(n =>
-    `<div><span class="circle-avatar on" aria-hidden="true">${escapeHtml([...n.name][0].toUpperCase())}</span><span><b>${escapeHtml(n.message)}</b><small>dari ${escapeHtml(n.name)}</small></span></div>`).join('')}</section>`;
+  const list = _nudge ? [..._nudge.received].sort((a, b) => a.kind.localeCompare(b.kind)) : [];
+  if (!list.length) return '';
+  const rest = list.length - NUDGE_SHOWN;
+  return `<section class="nudge-inbox"><h3>Pesan hari ini</h3>${list.slice(0, _allNudges ? list.length : NUDGE_SHOWN).map(n =>
+    `<div><span class="circle-avatar${n.kind === 'apresiasi' ? ' on' : ''}" aria-hidden="true">${escapeHtml([...n.name][0].toUpperCase())}</span><span><b>${escapeHtml(n.message)}</b><small>${n.kind === 'apresiasi' ? 'Apresiasi' : 'Pengingat'} dari ${escapeHtml(n.name)}</small></span></div>`).join('')}${rest > 0 ? `<button class="text-btn wide" data-circle="nudge-all">${_allNudges ? 'Tampilkan lebih sedikit' : `Lihat ${rest} pesan lagi`}</button>` : ''}</section>`;
 }
 
 function pushOffer() {
@@ -119,8 +124,9 @@ function pushOffer() {
 
 // Kalau belum murojaah dan ada yang mengingatkan, kartu Beranda ikut memberi tahu
 function reminderNote() {
-  const reminder = _nudge?.received.find(n => n.kind === 'ingat');
-  return reminder && !circleMe().read ? `${escapeHtml(reminder.name)} mengingatkanmu murojaah` : '';
+  const from = (_nudge?.received || []).filter(n => n.kind === 'ingat').map(n => escapeHtml(n.name));
+  if (!from.length || circleMe().read) return '';
+  return `${from[0]}${from.length > 1 ? ` dan ${from.length - 1} teman lain` : ''} mengingatkanmu murojaah`;
 }
 
 // ── Lembar ──
@@ -131,7 +137,7 @@ function openNudgeSheet(id) {
   let picked = 0, typed = '';
   const message = () => typed || texts[picked];
   openPickSheet({
-    title: `${kind === 'ingat' ? 'Ingatkan' : 'Semangati'} ${name}`,
+    title: `${kind === 'ingat' ? 'Ingatkan' : 'Apresiasi'} ${name}`,
     note: `${name} ${kind === 'ingat' ? 'belum' : 'sudah'} murojaah hari ini. ${byPush ? 'Pesanmu muncul sebagai notifikasi di HP-nya.' : 'Notifikasinya belum menyala, jadi kirim lewat WhatsApp.'}`,
     body: `<div class="nudge-texts" role="group" aria-label="Pilih pesan">${texts.map((t, i) => `<button data-text="${i}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
       <label class="group-title" for="nudge-own">Atau tulis sendiri</label><input class="search-box" id="nudge-own" maxlength="100" autocomplete="off" placeholder="Ketik pesanmu">`,
@@ -184,7 +190,7 @@ function pushRow() {
   if (!_nudge?.allow || !['ask', 'install'].includes(status)) return '';
   return `<button class="pick-row" data-push="${status}"><span><b>Nyalakan notifikasi</b><small>Pesan teman langsung muncul di HP ini</small></span>${icon('next', 18)}</button>`;
 }
-const allowNudgeRow = () => _nudge ? `<button class="switch-row" role="switch" aria-checked="${_nudge.allow}" data-allow><span><b>Boleh diingatkan</b><small>Teman bisa mengingatkan dan menyemangatimu, masing-masing sekali sehari.</small></span><i aria-hidden="true"></i></button>${pushRow()}` : '';
+const allowNudgeRow = () => _nudge ? `<button class="switch-row" role="switch" aria-checked="${_nudge.allow}" data-allow><span><b>Boleh diingatkan</b><small>Teman bisa mengingatkan dan mengapresiasimu, masing-masing sekali sehari.</small></span><i aria-hidden="true"></i></button>${pushRow()}` : '';
 async function toggleAllowNudge() {
   const on = !_nudge.allow;
   try {
@@ -196,6 +202,7 @@ async function toggleAllowNudge() {
 }
 
 const nudgeActions = {
+  'nudge-all': () => { _allNudges = !_allNudges; drawCircle(); },
   nudge: button => openNudgeSheet(button.dataset.to),
   'push-on': button => whileBusy(button, turnOnPush),
   'push-how': openInstallSheet,

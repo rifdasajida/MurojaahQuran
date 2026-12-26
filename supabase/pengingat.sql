@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════
---  INGATKAN & SEMANGATI: pesan antar teman selingkaran dan notifikasi push
+--  INGATKAN & APRESIASI: pesan antar teman selingkaran dan notifikasi push
 --  Jalankan di Supabase SQL Editor setelah lingkaran-teman.sql. Aman dijalankan ulang.
 --  Pengirim push-nya: supabase/functions/pengingat/index.ts
 -- ════════════════════════════════════════════════════════════
@@ -10,7 +10,7 @@ create table if not exists public.circle_nudges (
   from_member uuid not null references public.circle_members (id) on delete cascade,
   to_member uuid not null references public.circle_members (id) on delete cascade,
   day date not null,
-  kind text not null check (kind in ('ingat', 'semangat')),
+  kind text not null check (kind in ('ingat', 'apresiasi')),
   message text not null check (char_length(message) between 1 and 100),
   created_at timestamptz not null default now(),
   primary key (from_member, to_member, day, kind)
@@ -97,7 +97,7 @@ $$;
 
 -- ── Hanya untuk fungsi pengirim (service_role) ──
 -- Mencatat pesannya, lalu membalas alamat push yang perlu dikirimi.
--- 'ingat' hanya untuk yang belum murojaah hari ini, 'semangat' hanya untuk yang sudah.
+-- 'ingat' hanya untuk yang belum murojaah hari ini, 'apresiasi' hanya untuk yang sudah.
 create or replace function public.nudge_send(p_user uuid, p_members uuid[], p_kind text, p_message text, p_today date) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -112,7 +112,7 @@ begin
     select x.* from public.circle_members x
     where x.id = any (p_members) and x.circle_id = me.circle_id and x.id <> me.id
       and x.allow_nudge and not private.is_paused(x.id, p_today)
-      and (p_kind = 'semangat') = exists (select 1 from public.circle_reads r where r.member_id = x.id and r.day = p_today)
+      and (p_kind = 'apresiasi') = exists (select 1 from public.circle_reads r where r.member_id = x.id and r.day = p_today)
   loop
     delete from public.circle_nudges where to_member = m.id and day < p_today - 7; -- pesan lama tidak perlu disimpan
     insert into public.circle_nudges (from_member, to_member, day, kind, message)
