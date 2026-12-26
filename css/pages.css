@@ -367,6 +367,8 @@
 .circle-streak strong { font-size: 18px; letter-spacing: -.3px; }
 .detail-hero .circle-streak p { margin-top: 2px; line-height: 1.4; }
 .circle-buttons { display: grid; gap: 8px; padding: 0 16px 14px; }
+.detail-sheet:has(> .at-bottom) { display: flex; flex-direction: column; padding-bottom: 0; }
+.circle-buttons.at-bottom { position: sticky; bottom: 0; margin-top: auto; padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--bg); box-shadow: 0 -8px 12px var(--bg); }
 .detail-sheet section > p { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .detail-sheet section > :is(.btn-primary, .btn-secondary) { margin-top: 14px; }
 .detail-target small { font-size: 13px; font-weight: 500; color: var(--muted); }

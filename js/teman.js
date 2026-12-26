@@ -171,6 +171,7 @@ function openCircle() {
 function circleTabParts() {
   const button = (action, label, style = 'primary') => `<button class="btn-${style}" data-circle="${action}">${label}</button>`;
   const buttons = (...list) => `<div class="circle-buttons">${list.join('')}</div>`;
+  const bottomButtons = (...list) => `<div class="circle-buttons at-bottom">${list.join('')}</div>`; // selalu terlihat di bawah layar
   if (currentUser && _circleStatus !== 'ready') {
     return _circleStatus === 'loading'
       ? ['Streak bareng', '<h2>Memuat lingkaranmu…</h2>', '']
@@ -181,14 +182,14 @@ function circleTabParts() {
     const action = currentUser ? 'create' : 'login';
     return ['Streak bareng',
       rope([you, ...[1, 2, 3].map(i => hangingSlot(i, 4, action))]) + '<h2>Nyalakan lentera bareng teman</h2><p>Buat lingkaran kecil, lalu saling jaga murojaah tiap hari.</p>',
-      (currentUser ? buttons(button('create', 'Buat lingkaran'), button('code', 'Punya kode undangan', 'secondary')) : buttons(button('login', 'Masuk untuk mengajak teman'))) + circleHow() + circlePrivacy];
+      circleHow() + circlePrivacy + (currentUser ? bottomButtons(button('create', 'Buat lingkaran'), button('code', 'Punya kode undangan', 'secondary')) : bottomButtons(button('login', 'Masuk untuk mengajak teman')))];
   }
   const name = escapeHtml(_circle.name);
   const manage = button('manage', 'Atur lingkaran', 'secondary');
   if (_circle.members.length === 1) {
     return [name,
       rope([hanging(circleMe(), 0, 4), ...[1, 2, 3].map(i => hangingSlot(i, 4, 'invite'))]) + '<h2>Menunggu teman bergabung</h2><p>Streak bareng mulai dihitung setelah teman pertama masuk.</p>',
-      buttons(button('invite', 'Ajak teman'), manage) + circleHow() + circlePrivacy];
+      circleHow() + circlePrivacy + bottomButtons(button('invite', 'Ajak teman'), manage)];
   }
   const { done, total, todayDone } = circleProgress();
   const me = circleMe(), { streak, longest } = _circle;
