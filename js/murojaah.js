@@ -239,7 +239,7 @@ const listenFoot = () => `<div class="night-foot raised"><p class="night-status"
 const micButton = live => `<button class="gold-round${live ? ' live' : ''}" data-mic aria-pressed="${live}" aria-label="${live ? 'Berhenti dulu' : 'Mulai membaca'}">${icon(live ? 'stop' : 'mic', 30)}</button>`;
 function retryFoot() {
   const word = allWords[retryCursor], heard = murojaah.heard, ayah = `ayat ${word.ayahN}`;
-  return `<div class="result-sheet"><div class="result-head plain" role="alert"><i>${icon('close', 22)}</i><div><b>${heard ? 'Ada kata yang keliru' : 'Ada kata yang terlewat'}</b><small>Di ${ayah}, yang ditandai merah</small></div></div>
+  return `<div class="result-sheet miss"><div class="result-head" role="alert"><i>${icon('close', 22)}</i><div><b>${heard ? 'Ada kata yang keliru' : 'Ada kata yang terlewat'}</b><small>Di ${ayah}, yang ditandai merah</small></div></div>
     <div class="compare"><div class="wrong"><small>Kamu baca</small>${heard ? `<p lang="ar" dir="rtl">${escapeHtml(heard)}</p>` : '<p class="missed">Tidak terdengar</p>'}</div><div class="right"><small>Yang benar</small><p lang="ar" dir="rtl">${ayahText({ words: [word.ref] })}</p></div></div>
     <p class="mic-line" role="status" data-status>${murojaahStatus}</p>
     <button class="btn-primary" data-mic>${icon('mic', 18)}Baca ulang ${ayah}</button>
