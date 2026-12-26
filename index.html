@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/styles.css?v=46">
 <link rel="stylesheet" href="./css/lentera.css?v=1">
+<link rel="stylesheet" href="./css/pages.css?v=1">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DGTDD0RQ9K"></script>
@@ -443,56 +444,8 @@
     </div>
   </div>
 
-  <!-- ══ PAGE: HAFALAN SAYA ══ -->
-  <div class="page" id="page-hafalanku">
-    <div class="hafalanku-page">
-
-      <!-- Login warning — only shown when not logged in -->
-      <div class="hk-login-banner" id="hk-login-banner" style="display:none">
-        <div style="display:flex;align-items:flex-start;gap:10px">
-          <div style="font-size:20px;flex-shrink:0;margin-top:2px">⚠️</div>
-          <div style="flex:1">
-            <div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:3px">Kamu belum masuk</div>
-            <div style="font-size:12px;color:var(--muted);line-height:1.5">Progres hafalan saat ini tersimpan di perangkat ini saja dan bisa hilang sewaktu-waktu. Masuk untuk menyimpan progresmu dengan aman.</div>
-          </div>
-        </div>
-        <button class="btn-primary" onclick="openAuthModal()" style="margin-top:10px;padding:10px 16px;font-size:13px">
-          <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-          Masuk untuk Simpan Progres
-        </button>
-      </div>
-
-      <!-- Single panel: header + list of surah -->
-      <div class="hafalanku-panel">
-        <!-- Header (matches Setoran / Audio style) -->
-        <div class="hafalanku-page-header">
-          <div style="flex:1;min-width:0">
-            <div class="rec-title">Hafalanku</div>
-            <div class="rec-sub">Pantau progres tambah hafalanmu dengan mudah</div>
-          </div>
-          <button class="hafalanku-add-btn" id="hafalanku-add-btn" onclick="openAddSurahModal()" aria-label="Tambah surah hafalan baru">
-            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Tambah
-          </button>
-        </div>
-
-        <!-- Daftar hafalan -->
-        <div class="hafalanku-list" id="hafalanku-list">
-          <!-- Empty state shown when user has no hafalan yet -->
-          <div class="hafalanku-empty-hero" id="hafalanku-empty">
-            <div class="hafalanku-empty-icon" aria-hidden="true">📖</div>
-            <div class="hafalanku-empty-title">Belum ada hafalan</div>
-            <div class="hafalanku-empty-sub">Mulai pantau perjalanan hafalanmu dengan menambah surat yang sedang kamu hafal.</div>
-            <button class="btn-primary hafalanku-empty-cta" onclick="openAddSurahModal()">
-              <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              Tambah Surah Pertama
-            </button>
-          </div>
-        </div>
-      </div>
-
-    </div>
-  </div>
+  <!-- ══ PAGE: HAFALANKU (isi dari hafalanku.js) ══ -->
+  <div class="page" id="page-hafalanku"><div class="page-body" id="hafalanku-root"></div></div>
 
 </main>
 
@@ -529,7 +482,7 @@
       <div id="hk-rec-modal-content">
         <div style="text-align:center;margin-bottom:16px">
           <div style="font-size:13px;color:var(--muted);margin-bottom:4px" id="hk-rec-range-label">Ayat 1 – 5</div>
-          <div style="font-size:12px;color:var(--muted2)">Setor bacaan hafalanmu sebagai bukti</div>
+          <div style="font-size:13px;color:var(--muted)">Baca dari hafalan, lalu simpan rekamannya.</div>
         </div>
 
         <!-- Rec area -->
@@ -553,7 +506,7 @@
 
         <!-- Save button -->
         <button class="btn-primary" id="hk-rec-save-btn" onclick="saveHkRecording()" style="display:none;margin-top:12px">
-          Setor Hafalan
+          Simpan sebagai hafalan
         </button>
 
         <!-- Kembali button -->
@@ -585,6 +538,9 @@
   </div>
 </div>
 
+
+<!-- Lembar pilihan dari bawah (isi dari ui.js) -->
+<div class="pick-sheet" id="pick-sheet" role="dialog" aria-modal="true"></div>
 
 <!-- Streak: layar apresiasi dan detail (isi dari streak.js) -->
 <div class="streak-screen" id="streak-done" role="dialog" aria-modal="true" aria-label="Streak bertambah"></div>
@@ -698,7 +654,9 @@
   <span>© 2026 Murajaah</span>
 </footer>
 
-<script src="./js/app.js?v=47"></script>
+<script src="./js/app.js?v=48"></script>
 <script src="./js/streak.js?v=2"></script>
+<script src="./js/ui.js?v=1"></script>
+<script src="./js/hafalanku.js?v=1"></script>
 </body>
 </html>

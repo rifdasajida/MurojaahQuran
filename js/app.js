@@ -187,6 +187,7 @@ function navTo(page) {
   // Tinggalkan Murojaah: matikan mic supaya tidak terus mendengarkan di halaman lain
   if (currentPage === 'hafalan' && page !== 'hafalan' && sessionActive) stopSession();
   closeStreakScreens(false);
+  closePickSheet();
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => {
     n.classList.remove('active');
@@ -212,7 +213,7 @@ function navTo(page) {
   }
   if (page === 'beranda') refreshBeranda();
   if (page === 'setoran') refreshRiwayat();
-  if (page === 'hafalanku') renderHafalankuList();
+  if (page === 'hafalanku') showHafalankuPage();
   // Track pageview for Vercel Analytics
   try {
     if (window.va) window.va('event', { name: 'pageview', data: { page: PAGE_NAMES[page] || page } });
@@ -524,10 +525,7 @@ async function onLoggedIn(user) {
   }
   if (!hafalan.ok || !activity.ok) showToast('⚠️ Data belum bisa dimuat dari cloud. Cek koneksi kamu');
 
-  // Update login banner visibility
-  const banner = document.getElementById('hk-login-banner');
-  if (banner) banner.style.display = 'none';
-
+  renderHafalankuList(); // pesan "Kamu belum masuk" hilang
   refreshBeranda();
 }
 
@@ -535,6 +533,7 @@ function onLoggedOut() {
   document.getElementById('topbar-user').style.display = 'none';
   document.getElementById('topbar-login-btn').style.display = 'flex';
   setGreeting('');
+  renderHafalankuList();
   refreshBeranda();
 }
 
@@ -3658,8 +3657,10 @@ function mergeHafalanku(cloudData, localData) {
     if (!cloud) { merged.set(local.surahNum, local); return; }
     const recs = new Map((cloud.recordings || []).map(r => [recKey(r), r]));
     (local.recordings || []).forEach(r => recs.set(recKey(r), r));
+    // Catatan ulangan (kapan dan ayat mana yang keliru) ikut perangkat yang terakhir dipakai mengulang
+    const reviewed = (cloud.lastReviewed || '') > (local.lastReviewed || '') ? cloud : local;
     merged.set(local.surahNum, {
-      ...cloud, ...local,
+      ...cloud, ...local, lastReviewed: reviewed.lastReviewed, weak: reviewed.weak,
       recordings: [...recs.values()],
       checkedAyahs: [...new Set([...(cloud.checkedAyahs || []), ...(local.checkedAyahs || [])])].sort((a, b) => a - b)
     });
@@ -3810,30 +3811,6 @@ async function removeHafalanSurah(surahNum) {
   showToast(audioDeleted ? 'Surah dihapus' : '⚠️ Surah dihapus, tapi file rekamannya belum terhapus');
 }
 
-function toggleHafalankuExpand(surahNum) {
-  const grid = document.getElementById('hk-grid-' + surahNum);
-  if (grid) grid.classList.toggle('open');
-}
-
-function toggleAyatScroll(gridId) {
-  const wrap = document.getElementById(gridId);
-  const btn = document.getElementById(gridId + '-btn');
-  const label = document.getElementById(gridId + '-label');
-  if (!wrap) return;
-  const isCollapsed = wrap.classList.contains('collapsed');
-  if (isCollapsed) {
-    wrap.classList.remove('collapsed');
-    wrap.classList.add('expanded');
-    btn.classList.add('expanded');
-    if (label) label.textContent = 'Sembunyikan';
-  } else {
-    wrap.classList.remove('expanded');
-    wrap.classList.add('collapsed');
-    btn.classList.remove('expanded');
-    if (label) label.textContent = 'Tampilkan semua ayat';
-  }
-}
-
 // ── Recording modal state ──
 let hkRecState = {
   surahNum: 0, from: 1, to: 5,
@@ -3865,7 +3842,7 @@ function openHkRecModal(surahNum) {
   hkRecState.isRecording = false;
   hkRecState.seconds = 0;
 
-  document.getElementById('hk-rec-modal-title').textContent = `Setor Hafalan · ${name}`;
+  document.getElementById('hk-rec-modal-title').textContent = `Tambah hafalan baru · ${name}`;
   document.getElementById('hk-rec-range-label').textContent = `Ayat ${suggestFrom} – ${suggestTo}`;
   document.getElementById('hk-rec-label').textContent = 'Tap untuk rekam';
   hkRecState.silent = false;
@@ -4063,6 +4040,8 @@ async function saveHkRecording() {
   const from = parseInt(document.getElementById('hk-rec-from').value) || hkRecState.from;
   const to = parseInt(document.getElementById('hk-rec-to').value) || hkRecState.to;
   const surahNum = hkRecState.surahNum;
+  const total = surahLength(surahNum);
+  if (from < 1 || to > total || to < from) { showToast(`Isi ayat antara 1 dan ${total}`); return; }
 
   const data = getHafalankuData();
   const entry = data.find(d => d.surahNum === surahNum);
@@ -4103,73 +4082,12 @@ async function saveHkRecording() {
   // Close modal
   document.getElementById('hk-rec-modal').classList.remove('open');
   const guestNote = currentUser ? '' : 'Masuk supaya rekamannya ikut tersimpan.';
-  const surahName = (JUZ_SURAHS[surahNum] || SURAHS[surahNum]).name;
-  if (!celebrateIfPending(`${surahName} ayat ${from}–${to} masuk hafalanmu`, guestNote)) {
+  if (!celebrateIfPending(`${surahName(surahNum)} ayat ${from}–${to} masuk hafalanmu`, guestNote)) {
     showToast(currentUser
       ? `✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`
       : `✅ Ayat ${from}–${to} tercatat. Masuk supaya rekamannya ikut tersimpan`);
   }
   playCorrectSound();
-}
-
-// Play archived recording
-let _hkArchiveAudio = null;
-let _hkArchivePlaying = null; // track which button is currently playing: {surahNum, recIdx}
-
-function playHkArchive(surahNum, recIdx) {
-  const data = getHafalankuData();
-  const entry = data.find(d => d.surahNum === surahNum);
-  if (!entry || !entry.recordings[recIdx]) return;
-  const rec = entry.recordings[recIdx];
-  const btnId = `hk-play-${surahNum}-${recIdx}`;
-  const btn = document.getElementById(btnId);
-
-  // If same recording is playing → pause it
-  if (_hkArchiveAudio && _hkArchivePlaying &&
-      _hkArchivePlaying.surahNum === surahNum && _hkArchivePlaying.recIdx === recIdx) {
-    if (!_hkArchiveAudio.paused) {
-      _hkArchiveAudio.pause();
-      if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-      return;
-    } else {
-      // Resume
-      _hkArchiveAudio.play().catch(() => showToast('Gagal memutar audio'));
-      if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/></svg>';
-      return;
-    }
-  }
-
-  // Stop previous if different
-  if (_hkArchiveAudio) {
-    _hkArchiveAudio.pause();
-    _hkArchiveAudio = null;
-    // Reset previous button icon
-    if (_hkArchivePlaying) {
-      const prevBtn = document.getElementById(`hk-play-${_hkArchivePlaying.surahNum}-${_hkArchivePlaying.recIdx}`);
-      if (prevBtn) prevBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-    }
-  }
-
-  if (!rec.audioUrl) { showToast('Audio tidak tersedia'); return; }
-
-  _hkArchiveAudio = new Audio(rec.audioUrl);
-  _hkArchivePlaying = { surahNum, recIdx };
-
-  // Change icon to pause
-  if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/></svg>';
-
-  _hkArchiveAudio.onended = () => {
-    // Reset icon back to play when finished
-    if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-    _hkArchivePlaying = null;
-    _hkArchiveAudio = null;
-  };
-
-  _hkArchiveAudio.play().catch(() => {
-    showToast('Gagal memutar audio');
-    if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-    _hkArchivePlaying = null;
-  });
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -4369,136 +4287,7 @@ function closeAllRecordingsModal(e) {
   modal.setAttribute('aria-hidden', 'true');
 }
 
-// ── Render ──
-
-function renderHafalankuList() {
-  const data = getHafalankuData();
-  const container = document.getElementById('hafalanku-list');
-  // Hide compact "+ Tambah" header button when empty (hero CTA replaces it)
-  const headerAddBtn = document.getElementById('hafalanku-add-btn');
-  if (headerAddBtn) headerAddBtn.style.display = data.length === 0 ? 'none' : '';
-
-  if (data.length === 0) {
-    container.innerHTML = '';
-    container.appendChild(createHafalankuEmpty());
-    return;
-  }
-
-  container.innerHTML = data.map(entry => {
-    const meta = JUZ_SURAHS[entry.surahNum] || SURAHS[entry.surahNum];
-    const name = meta ? meta.name : 'Surah ' + entry.surahNum;
-    const totalAyahs = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 0;
-    const checked = entry.checkedAyahs ? entry.checkedAyahs.length : 0;
-    const pct = totalAyahs > 0 ? Math.round((checked / totalAyahs) * 100) : 0;
-    const isComplete = pct >= 100;
-
-    // Ayat grid — always individual boxes, capped height for long surahs
-    let ayatHtml = '';
-    for (let i = 1; i <= totalAyahs; i++) {
-      const isChecked = entry.checkedAyahs && entry.checkedAyahs.includes(i);
-      const stateLabel = isChecked ? 'sudah dihafal' : 'belum dihafal';
-      ayatHtml += `<div class="ayat-check${isChecked ? ' checked' : ''}" style="cursor:default;font-size:11px" role="img" aria-label="Ayat ${i}, ${stateLabel}">${i}</div>`;
-    }
-    const needsScroll = totalAyahs > 50;
-    const gridId = 'hk-ayat-scroll-' + entry.surahNum;
-    const ayatGridWrapped = needsScroll
-      ? `<div class="ayat-scroll-wrap collapsed" id="${gridId}">
-           <div class="ayat-checks">${ayatHtml}</div>
-           <div class="ayat-scroll-fade" id="${gridId}-fade"></div>
-         </div>
-         <button class="ayat-expand-btn" id="${gridId}-btn" onclick="event.stopPropagation();toggleAyatScroll('${gridId}')">
-           <span id="${gridId}-label">Tampilkan semua ${totalAyahs} ayat</span>
-           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-         </button>`
-      : `<div class="ayat-checks">${ayatHtml}</div>`;
-
-    // Recording history — show max 3 latest (newest first) + "Lihat Semua" button for the rest
-    const recs = entry.recordings || [];
-    const RECENT_LIMIT = 3;
-    let recsHtml = '';
-    if (recs.length > 0) {
-      // Newest first: reverse a copy of the array, then take top N
-      // Use `.map` to remember original index so edit/delete target right one
-      const indexed = recs.map((r, i) => ({ r, idx: i }));
-      indexed.reverse(); // newest at top
-      const visibleRecs = indexed.slice(0, RECENT_LIMIT);
-      const hiddenCount = Math.max(0, recs.length - RECENT_LIMIT);
-      recsHtml = `<div class="hk-rec-history">
-        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
-          <span>Riwayat Setoran${recs.length > 0 ? ` (${recs.length})` : ''}</span>
-          ${hiddenCount > 0 ? `<button class="hk-rec-view-all" onclick="event.stopPropagation();openAllRecordingsModal(${entry.surahNum})">Lihat Semua <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:middle"><polyline points="9 18 15 12 9 6"/></svg></button>` : ''}
-        </div>
-        ${visibleRecs.map(({ r, idx }) => {
-          return `
-          <div class="hk-rec-item-v2" data-rec-idx="${idx}">
-            <div class="hk-rec-item-row">
-              <div class="hk-rec-item-info">
-                <div class="hk-rec-item-range">Ayat ${r.from}–${r.to}</div>
-                <div class="hk-rec-item-date">${r.date || '—'} · ${r.duration || 0}s</div>
-              </div>
-              <div class="hk-rec-item-actions">
-                <button class="hk-rec-action-btn" onclick="event.stopPropagation();openEditSetoranModal(${entry.surahNum},${idx})" aria-label="Edit rentang ayat" title="Edit ayat">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                </button>
-                <button class="hk-rec-action-btn hk-rec-action-danger" onclick="event.stopPropagation();confirmDeleteSetoran(${entry.surahNum},${idx})" aria-label="Hapus setoran" title="Hapus">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                </button>
-              </div>
-            </div>
-            ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" data-rec-url="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
-          </div>`;
-        }).join('')}
-      </div>`;
-    }
-
-    return `
-      <div class="hafalanku-item">
-        <div class="hafalanku-item-top hafalanku-item-expand" onclick="toggleHafalankuExpand(${entry.surahNum})">
-          <span class="hafalanku-item-name">${isComplete ? '✅ ' : ''}${entry.surahNum}. ${name}</span>
-          <span style="display:flex;align-items:center;gap:6px">
-            <span class="hafalanku-item-pct">${pct}%</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted2)" stroke-width="2.5" style="transition:transform 0.2s"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </div>
-        <div class="hafalanku-item-bar">
-          <div class="hafalanku-item-fill" style="width:${pct}%"></div>
-        </div>
-        <div class="hafalanku-item-meta">
-          <span>${checked}/${totalAyahs} ayat · ${recs.length} setoran</span>
-          <span style="cursor:pointer;color:var(--err);font-weight:700;font-size:11px" onclick="event.stopPropagation();removeHafalanSurah(${entry.surahNum})">Hapus</span>
-        </div>
-        <div class="hafalanku-ayat-grid" id="hk-grid-${entry.surahNum}">
-          <!-- Setor hafalan -->
-          <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px;line-height:1.5">Setor hafalan untuk dapat checklist progres ayat</div>
-          <button class="hk-rec-start-btn" onclick="event.stopPropagation();openHkRecModal(${entry.surahNum})" style="width:100%;justify-content:center;margin-bottom:12px">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-            Setor Tambah Hafalan
-          </button>
-          <!-- Ayat grid -->
-          <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);margin-bottom:6px">Progress Ayat</div>
-          ${ayatGridWrapped}
-          ${recsHtml}
-        </div>
-      </div>`;
-  }).join('');
-  signRecordingPlayers(container.querySelectorAll('audio[data-rec-url]'));
-}
-
-function createHafalankuEmpty() {
-  const div = document.createElement('div');
-  div.className = 'hafalanku-empty-hero';
-  div.id = 'hafalanku-empty';
-  div.innerHTML = `
-    <div class="hafalanku-empty-icon" aria-hidden="true">📖</div>
-    <div class="hafalanku-empty-title">Belum ada hafalan</div>
-    <div class="hafalanku-empty-sub">Mulai pantau perjalanan hafalanmu dengan menambah surat yang sedang kamu hafal.</div>
-    <button class="btn-primary hafalanku-empty-cta" onclick="openAddSurahModal()">
-      <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      Tambah Surah Pertama
-    </button>`;
-  return div;
-}
-
+// Tampilan daftar dan detailnya ada di hafalanku.js
 
 function initHafalankuPage() {
   populateSurahSel('hk-add-surah-sel', 114);
