@@ -1797,7 +1797,9 @@ function speechFailText(e) {
   const known = speechErrorText(e?.error);
   if (known) return known;
   const reason = (e?.message || e?.error || '').replace(/[<>&]/g, '').slice(0, 120);
-  const tip = IS_IOS ? 'Tutup aplikasinya sepenuhnya, lalu buka lagi. Kalau masih sama, coba lewat Safari.'
+  // Dari ikon di layar utama iPhone, pengenal suaranya sering gagal walau di Safari jalan
+  const tip = navigator.standalone ? 'Dari ikon di layar utama, iPhone sering tidak menangkap suara. Buka lewat Safari, ya.'
+    : IS_IOS ? 'Tutup aplikasinya sepenuhnya, lalu buka lagi. Kalau masih sama, coba lewat Safari.'
     : 'Tutup aplikasi lain yang memakai mikrofon, lalu coba lagi.';
   return `Suaramu tidak tertangkap. ${tip}${reason ? ` (${reason})` : ''}`;
 }
