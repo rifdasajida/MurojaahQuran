@@ -2081,7 +2081,7 @@ function hearReading(text,final,r){
   liveEnd=Math.max(liveEnd,end);
   if(!final)peekAhead(verdicts.slice(settled.length),end,tokens.at(-1));
   if(mistake!=null){
-    murojaah.note=allWords[mistake].ayahIndex;
+    showMistake(mistake);
     playMistakeSound();
   }
   const off=offTrack(verdicts,tokens,spoken,end);
@@ -2091,7 +2091,7 @@ function hearReading(text,final,r){
   if(lost){
     r._offDone=true;
     markWord(end,'wrong',off.join(' '));
-    murojaah.note=allWords[end].ayahIndex;
+    showMistake(end);
     liveEnd=end;
     playMistakeSound();
   }
@@ -2157,7 +2157,7 @@ function markWord(ref,verdict,said=''){
     if(mistakes.delete(ref)){
       el.className='w correct fixed';
       setDot('ok','Sudah benar, lanjut'); lastVerdictAt=Date.now();
-      murojaah.note=mistakes.size?allWords[Math.max(...mistakes.keys())].ayahIndex:null;
+      murojaah.note=pendingMistakes().at(-1)??null;
     } else if(!el.classList.contains('fixed'))el.className='w correct';
     return false;
   }
@@ -2167,6 +2167,23 @@ function markWord(ref,verdict,said=''){
   el.className='w wrong';
   mistakes.set(ref,said);
   return fresh;
+}
+// Ayat yang masih ada merahnya dan belum diabaikan, berurutan. Selagi mengulang satu ayat, hanya ayat itu.
+function pendingMistakes(){
+  const {mistakes,dismissed,resume,repeating}=murojaah;
+  return [...new Set([...mistakes.keys()].map(i=>allWords[i].ayahIndex))]
+    .filter(a=>!dismissed.has(a)&&(resume==null||a===repeating)).sort((a,b)=>a-b);
+}
+// Banner selalu tentang kekeliruan yang paling baru
+function showMistake(ref){
+  murojaah.note=allWords[ref].ayahIndex;
+  murojaah.dismissed.delete(murojaah.note);
+}
+// Tutup bannernya. Kata merahnya tetap ada dan masuk ringkasan di akhir.
+function dismissMistakes(){
+  pendingMistakes().forEach(a=>murojaah.dismissed.add(a));
+  murojaah.note=null;
+  renderMurojaahFoot();
 }
 // Catat ayat yang baru selesai, dari ayat ke-from sampai sebelum kursor
 function finishAyahs(from){
@@ -2188,7 +2205,7 @@ function repeatAyah(ayahIndex){
   murojaah.skipped.delete(ayahIndex);
   seenOk.clear(); heldWord=null; window._lastProcessedText=null;
   Object.assign(murojaah,{
-    note:mistakes.size?allWords[Math.max(...mistakes.keys())].ayahIndex:null, done:false, chimed:ayahIndex-1,
+    note:null, done:false, chimed:ayahIndex-1,
     resume:allWords[back]?.ayahIndex===ayahIndex?null:back, repeating:ayahIndex,
   });
   currentAyahIndex=ayahIndex;
@@ -2202,6 +2219,7 @@ function resumeReading(){
   if(resume==null||allWords[cursor]?.ayahIndex===repeating)return;
   cursor=liveEnd=Math.max(cursor,resume);
   murojaah.resume=null;
+  murojaah.note=pendingMistakes().at(-1)??null;
   if(cursor<allWords.length)setDot('ok',`Ayat ${murojaah.ayahs[repeating]} selesai. Lanjut dari ayat ${allWords[cursor].ayahN}`);
 }
 // Lewati sisa ayat yang sedang dibaca

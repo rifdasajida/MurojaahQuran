@@ -225,9 +225,11 @@
 @media (prefers-reduced-motion: reduce) { .mode-uji .w { transition: none; } }
 .mode-uji .w.wrong { cursor: pointer; }
 .sheet-card > .sheet-body:has(.compare) + .button-row { margin-top: 18px; }
-.mistake-note { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 10px 10px 16px; border-radius: 18px; background: #fff; color: var(--text); }
-.mistake-note p { flex: 1; font-size: 13px; line-height: 1.4; }
-.mistake-note b { display: block; font-size: 14px; }
+.mistake-note { margin-bottom: 12px; padding: 12px; border-radius: 20px; background: #fff; color: var(--text); }
+.mistake-note p { padding: 0 4px; font-size: 13px; line-height: 1.4; }
+.mistake-note b { display: block; font-size: 15px; }
+.mistake-note .button-row { margin-top: 10px; }
+.mistake-note .button-row button { min-height: 44px; font-size: 14px; }
 .soft-btn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: rgba(255,255,255,.12); color: #fff; font-size: 14px; font-weight: 700; }
 .soft-btn:focus-visible, .dock-info button:focus-visible { border-radius: 99px; }
 .soft-btn[aria-pressed=true] { background: rgba(255,217,120,.22); color: var(--light); }
