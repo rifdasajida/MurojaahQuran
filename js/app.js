@@ -188,6 +188,7 @@ function navTo(page) {
   if (currentPage === 'hafalan' && page !== 'hafalan' && sessionActive) stopSession();
   closeStreakScreens(false);
   closePickSheet();
+  closeNightScreens();
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => {
     n.classList.remove('active');
@@ -1834,9 +1835,6 @@ function renderMushaf(surah){
     cursor=idx;currentAyahIndex=startAyahIdx;
   }
   updateProgress();highlightCursor();updateCurrentAyahHighlight();
-  document.getElementById('audioStartAyah').max=surah.ayahs.length;
-  document.getElementById('audioEndAyah').max=surah.ayahs.length;
-  document.getElementById('audioEndAyah').value=Math.min(5,surah.ayahs.length);
 }
 
 function populateAyatSel(surah){
@@ -2405,129 +2403,6 @@ function onSurahComplete(){
   const shown=celebrateIfPending(`Selesai mengulang ${JUZ_SURAHS[currentSurah].name}`);
   ayahsRead.clear();
   if(!shown)showToast('Masyaa Allah! 🌙 Surah selesai!');
-}
-
-// ════════════════════════════════════════════════════════════
-//  AUDIO REPEAT
-// ════════════════════════════════════════════════════════════
-let audioPlaying=false,audioCurrentRepeat=0,audioCurrentAyah=0,audioTimeoutId=null,audioCurrentSurah=parseInt(localStorage.getItem('murajaah_last_audio_surah'))||1;
-let audioCurrentEl=null; // track elemen audio yg sedang diputar
-function getAudioUrl(s,a){return `https://everyayah.com/data/Alafasy_128kbps/${String(s).padStart(3,'0')}${String(a).padStart(3,'0')}.mp3`;}
-function syncAudioSurah(){
-  audioCurrentSurah=parseInt(document.getElementById('audioSurahSel').value);
-  localStorage.setItem('murajaah_last_audio_surah',audioCurrentSurah);
-  // Update max attribute on ayah inputs based on selected surah's ayah count
-  const meta = JUZ_SURAHS[audioCurrentSurah] || SURAHS[audioCurrentSurah];
-  const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-  const startEl = document.getElementById('audioStartAyah');
-  const endEl = document.getElementById('audioEndAyah');
-  startEl.max = maxAyah;
-  endEl.max = maxAyah;
-  // Clamp current values if surah changed to a smaller surah
-  if (parseInt(startEl.value) > maxAyah) startEl.value = 1;
-  if (parseInt(endEl.value) > maxAyah) endEl.value = maxAyah;
-}
-
-// Validate ayah range: clamp to [1, surah max], and enforce to >= from
-function validateAudioAyahRange(changedField) {
-  const startEl = document.getElementById('audioStartAyah');
-  const endEl = document.getElementById('audioEndAyah');
-  const meta = JUZ_SURAHS[audioCurrentSurah] || SURAHS[audioCurrentSurah];
-  const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-
-  let from = parseInt(startEl.value);
-  let to = parseInt(endEl.value);
-
-  // Clamp to valid range [1, maxAyah]
-  if (isNaN(from) || from < 1) from = 1;
-  if (from > maxAyah) from = maxAyah;
-  if (isNaN(to) || to < 1) to = 1;
-  if (to > maxAyah) to = maxAyah;
-
-  // Cross-validation: to must be >= from
-  if (changedField === 'from' && from > to) {
-    to = from;
-  } else if (changedField === 'to' && to < from) {
-    from = to;
-  }
-
-  startEl.value = from;
-  endEl.value = to;
-  updateAudioStatusText();
-}
-
-// Adjust repeat count via stepper buttons (- / +)
-function adjustAudioRepeat(delta) {
-  const input = document.getElementById('audioRepeatCount');
-  let v = parseInt(input.value) || 1;
-  v = Math.max(1, Math.min(99, v + delta));
-  input.value = v;
-  updateAudioStatusText();
-}
-
-// Update the status text under the form to reflect current selection
-function updateAudioStatusText() {
-  const statusEl = document.getElementById('audioStatus');
-  if (!statusEl) return;
-  // Don't override if currently playing (status shows playback state)
-  if (audioPlaying) return;
-  const sel = document.getElementById('audioSurahSel');
-  const surahName = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '—';
-  // Strip leading number prefix like "70. Al-Ma'arij" → "Al-Ma'arij"
-  const cleanName = surahName.replace(/^\d+\.\s*/, '');
-  const from = parseInt(document.getElementById('audioStartAyah').value) || 1;
-  const to = parseInt(document.getElementById('audioEndAyah').value) || from;
-  const repeat = parseInt(document.getElementById('audioRepeatCount').value) || 1;
-  statusEl.textContent = `Siap memutar: ${cleanName} ayat ${from} sampai ${to} dengan ${repeat}x pengulangan.`;
-}
-
-function toggleAudioPlayer(){if(audioPlaying)stopAudioPlayer();else startAudioPlayer();}
-function startAudioPlayer(){
-  syncAudioSurah(); // always sync surah from dropdown before playing
-  // Run validation to clamp ayah inputs to valid range BEFORE reading values
-  validateAudioAyahRange();
-  const start=parseInt(document.getElementById('audioStartAyah').value);
-  const end=parseInt(document.getElementById('audioEndAyah').value);
-  const meta = JUZ_SURAHS[audioCurrentSurah] || SURAHS[audioCurrentSurah];
-  const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-  // Final defense: refuse to play if range is somehow still invalid
-  if (!start || !end || start < 1 || end < 1 || start > maxAyah || end > maxAyah || end < start) {
-    showToast('❌ Range ayat tidak valid');
-    return;
-  }
-  const repeat=parseInt(document.getElementById('audioRepeatCount').value);
-  const pause=parseFloat(document.getElementById('audioPause').value)*1000;
-  audioPlaying=true;audioCurrentRepeat=0;audioCurrentAyah=start;
-  const btn=document.getElementById('audioPlayBtn');
-  btn.style.background='var(--err)';btn.style.boxShadow='0 4px 12px rgba(217,79,79,0.3)';
-  btn.setAttribute('aria-pressed', 'true');
-  btn.setAttribute('aria-label', 'Hentikan audio');
-  document.getElementById('audioPlayIcon').innerHTML='<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-  document.getElementById('audioPlayLabel').textContent='Stop';
-  playNextAudio(start,end,repeat,pause);
-}
-function playNextAudio(start,end,totalRepeats,pause){
-  if(!audioPlaying)return;
-  if(audioCurrentAyah>end){audioCurrentRepeat++;if(audioCurrentRepeat>=totalRepeats){stopAudioPlayer();document.getElementById('audioStatus').textContent='✅ Selesai';return;}audioCurrentAyah=start;}
-  const surah=SURAHS[audioCurrentSurah]||JUZ_SURAHS[audioCurrentSurah]||{name:'Surah'};
-  document.getElementById('audioStatus').textContent=`${surah.name} · Ayat ${audioCurrentAyah} · Pengulangan ke- ${audioCurrentRepeat+1}/${totalRepeats}`;
-  const audio=new Audio(getAudioUrl(audioCurrentSurah,audioCurrentAyah));
-  audioCurrentEl=audio;
-  audio.onended=()=>{if(!audioPlaying)return;audioCurrentAyah++;audioTimeoutId=setTimeout(()=>playNextAudio(start,end,totalRepeats,pause),pause);};
-  audio.onerror=()=>{if(!audioPlaying)return;audioCurrentAyah++;playNextAudio(start,end,totalRepeats,pause);};
-  audio.play().catch(()=>{});
-}
-function stopAudioPlayer(){
-  audioPlaying=false;
-  clearTimeout(audioTimeoutId);
-  if(audioCurrentEl){audioCurrentEl.pause();audioCurrentEl.src='';audioCurrentEl=null;}
-  const btn=document.getElementById('audioPlayBtn');
-  btn.style.background='';btn.style.boxShadow='';
-  btn.setAttribute('aria-pressed', 'false');
-  btn.setAttribute('aria-label', 'Putar audio pengulangan');
-  document.getElementById('audioPlayIcon').innerHTML='<polygon points="5 3 19 12 5 21 5 3"/>';
-  document.getElementById('audioPlayLabel').textContent='Putar Audio';
-  document.getElementById('audioStatus').textContent='Dihentikan';
 }
 
 // ════════════════════════════════════════════════════════════
@@ -4299,14 +4174,11 @@ function initHafalankuPage() {
 window.addEventListener('DOMContentLoaded', async () => {
   // Remember last surah picks or default to Al-Fatihah (1)
   const lastMurojaahSurah = parseInt(localStorage.getItem('murajaah_last_surah')) || 1;
-  const lastAudioSurah = parseInt(localStorage.getItem('murajaah_last_audio_surah')) || 1;
 
   // Populate all selectors
   populateSurahSel('hafalanSurahSel', lastMurojaahSurah);
-  populateSurahSel('audioSurahSel', lastAudioSurah);
   populateSurahSel('setoran-surah-sel', 1);
   // Initialize audio status text now that surah list is loaded
-  setTimeout(() => { try { updateAudioStatusText(); } catch(e){} }, 0);
 
   // Init sambung ayat multi-select
   initSambungPage();

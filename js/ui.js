@@ -106,3 +106,54 @@ document.addEventListener('keydown', e => {
   if (_sheet) closePickSheet();
   else if (document.querySelector('.night-screen.open')) closeLayer();
 });
+
+// ── Layar malam satu layar penuh (pemutar audio, sesi murojaah, soal sambung ayat) ──
+let _nightClose = null;
+// onClose dipanggil saat layarnya ditutup dengan cara apa pun: tombol, Esc, tombol kembali, pindah halaman
+function openNightScreen(id, onClose) {
+  document.getElementById(id).classList.add('open');
+  _nightClose = onClose;
+  pushLayer();
+}
+function closeNightScreens() {
+  const open = document.querySelector('.night-screen.open');
+  if (!open) return;
+  open.classList.remove('open');
+  open.innerHTML = '';
+  const onClose = _nightClose;
+  _nightClose = null;
+  onClose?.();
+}
+// Tab tidak boleh keluar dari layar yang sedang menutupi halaman
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || document.querySelector('.modal-backdrop.open, .streak-screen.open')) return;
+  const root = document.querySelector('.pick-sheet.open') || document.querySelector('.night-screen.open');
+  if (!root) return;
+  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled])')].filter(el => el.offsetParent);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1], inside = items.includes(document.activeElement);
+  if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+});
+
+// Teks ayat; tanda waqaf tidak boleh pindah baris dari katanya
+const ayahText = ayah => ayah.words.map(w => escapeHtml(w).replace(/ /g, '\u00A0')).join(' ');
+const ayahSize = ayah => { const n = ayah.words.join(' ').length; return n > 240 ? ' longest' : n > 80 ? ' long' : ''; };
+
+// ── Pilih satu surah dari lembar ──
+function openSurahSheet(current, onPick) {
+  const mine = new Set(getHafalankuData().map(h => h.surahNum));
+  const all = getAllSurahList().map(s => s.num);
+  const row = n => `<button class="pick-row" data-surah="${n}" aria-pressed="${n === current}"><span><b>${n}. ${surahName(n)}</b><small>${surahLength(n)} ayat</small></span>${n === current ? icon('check', 20) : ''}</button>`;
+  const group = (title, list) => list.length ? `<h3>${title}</h3>${list.map(row).join('')}` : '';
+  const list = query => {
+    const found = all.filter(n => matchesSearch(n, query));
+    return group('Dari hafalanku', found.filter(n => mine.has(n))) + group(mine.size ? 'Surah lain' : 'Semua surah', found.filter(n => !mine.has(n))) || noResult('Surah tidak ditemukan.');
+  };
+  openPickSheet({
+    title: 'Pilih surah', tall: true,
+    body: `${searchBox('')}<div data-list>${list('')}</div>`,
+    onInput: input => { document.querySelector('#pick-sheet [data-list]').innerHTML = list(input.value); },
+    onClick: d => { closePickSheet(); onPick(+d.surah); },
+  });
+}

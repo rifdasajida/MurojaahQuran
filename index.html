@@ -266,57 +266,7 @@
   </div>
 
   <!-- ══ PAGE: AUDIO ══ -->
-  <div class="page" id="page-audio">
-    <div class="audio-page">
-      <div class="audio-player-card">
-        <!-- Header title like Setoran -->
-        <div class="rec-header" style="margin-bottom:16px">
-          <div class="rec-title">Ulang Audio</div>
-          <div class="rec-sub">Pilih surat dan ayat yang ingin kamu dengarkan berulang</div>
-        </div>
-
-        <div class="audio-fields-stack">
-          <div class="audio-field-row">
-            <label class="field-label">Pilih Surah</label>
-            <select class="select-input" id="audioSurahSel" onchange="syncAudioSurah();validateAudioAyahRange();updateAudioStatusText()"></select>
-          </div>
-
-          <div class="audio-field-row-double">
-            <div>
-              <label class="field-label">Dari Ayat</label>
-              <input class="select-input audio-num" type="number" id="audioStartAyah" value="1" min="1" oninput="updateAudioStatusText()" onchange="validateAudioAyahRange('from')" onblur="validateAudioAyahRange('from')">
-            </div>
-            <div>
-              <label class="field-label">Sampai Ayat</label>
-              <input class="select-input audio-num" type="number" id="audioEndAyah" value="5" min="1" oninput="updateAudioStatusText()" onchange="validateAudioAyahRange('to')" onblur="validateAudioAyahRange('to')">
-            </div>
-          </div>
-
-          <div class="audio-field-row">
-            <label class="field-label">Jumlah Pengulangan (Kali)</label>
-            <div class="audio-stepper">
-              <button type="button" class="audio-stepper-btn" onclick="adjustAudioRepeat(-1)" aria-label="Kurangi">
-                <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              </button>
-              <input type="number" id="audioRepeatCount" class="audio-stepper-value" value="3" min="1" max="99" oninput="updateAudioStatusText()" aria-label="Jumlah pengulangan">
-              <button type="button" class="audio-stepper-btn audio-stepper-btn-plus" onclick="adjustAudioRepeat(1)" aria-label="Tambah">
-                <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <!-- audioPause hidden with fixed value so JS still works -->
-          <input type="hidden" id="audioPause" value="0">
-        </div>
-
-        <div class="audio-status" id="audioStatus" role="status" aria-live="polite" aria-atomic="true">Siap memutar</div>
-        <button class="btn-primary" id="audioPlayBtn" onclick="toggleAudioPlayer()" aria-label="Putar audio pengulangan" aria-pressed="false">
-          <svg aria-hidden="true" focusable="false" id="audioPlayIcon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          <span id="audioPlayLabel">Putar Audio</span>
-        </button>
-      </div>
-    </div>
-  </div>
+  <div class="page" id="page-audio"><div class="page-body has-dock" id="audio-root"></div></div>
 
   <!-- ══ PAGE: SAMBUNG ══ -->
   <div class="page" id="page-sambung">
@@ -539,6 +489,9 @@
 </div>
 
 
+<!-- Layar malam satu layar penuh -->
+<div class="night-screen" id="audio-player" role="dialog" aria-modal="true" aria-label="Pemutar audio"></div>
+
 <!-- Lembar pilihan dari bawah (isi dari ui.js) -->
 <div class="pick-sheet" id="pick-sheet" role="dialog" aria-modal="true"></div>
 
@@ -658,5 +611,6 @@
 <script src="./js/streak.js?v=2"></script>
 <script src="./js/ui.js?v=1"></script>
 <script src="./js/hafalanku.js?v=1"></script>
+<script src="./js/audio.js?v=1"></script>
 </body>
 </html>
