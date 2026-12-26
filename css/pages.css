@@ -213,10 +213,11 @@
 .mode-uji .ayah-row > i { cursor: pointer; }
 .w { padding: 0 2px; border-radius: 8px; }
 .w.correct { color: #fff; }
-.current .w.correct { color: #FFE7AE; }
+.current .w.correct:not(.fixed) { color: #FFE7AE; }
 .w.passed { opacity: .4; }
 .w.skipped { opacity: .6; }
-.w.unsure { color: #FFCF5C; text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 9px; }
+.w.unsure { text-decoration: underline dotted rgba(255,255,255,.45); text-decoration-thickness: 2px; text-underline-offset: 9px; }
+.w.correct.fixed { color: #8FE3B4; }
 .w.wrong { background: #FAD9D5; color: #A3261E; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 9px; }
 .mode-uji .w { transition: filter .1s, opacity .1s; }
 .mode-uji :is(.w.idle, .w.cursor):not([data-peek]) { filter: blur(7px); opacity: .55; cursor: pointer; user-select: none; -webkit-user-select: none; }

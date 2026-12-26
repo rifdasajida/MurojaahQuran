@@ -117,7 +117,7 @@ function restartMurojaah() {
   if (sessionActive) stopSession();
   if (murojaah.mistakes && !murojaah.done) saveReview();
   resetReading();
-  Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), note: null, done: false, chimed: -1 });
+  Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), note: null, done: false, chimed: -1, resume: null });
   renderMushaf();
   const button = document.querySelector('#murojaah-session [data-mode]'), testing = murojaah.mode === 'uji';
   button.innerHTML = `${icon(testing ? 'show' : 'hide', 18)}${testing ? 'Baca' : 'Murojaah'}`;
@@ -172,7 +172,7 @@ function updateCurrentAyahHighlight() {
 }
 function readingProgress() {
   const first = allWords.findIndex(w => w.ayahIndex === murojaah.start);
-  return murojaah.done ? 100 : (liveEnd - first) / (allWords.length - first) * 100;
+  return murojaah.done ? 100 : (Math.max(liveEnd, murojaah.resume ?? 0) - first) / (allWords.length - first) * 100;
 }
 function updateProgress() {
   const bar = document.querySelector('#murojaah-foot .play-progress u');
@@ -198,7 +198,8 @@ function onSurahComplete() {
 // Ayat yang dibaca sampai habis di sesi ini, dan yang keliru (nomor ayat)
 function readingResult() {
   const { ayahs, start, mistakes, skipped, done } = murojaah;
-  const end = done || cursor >= allWords.length ? ayahs.length : allWords[cursor].ayahIndex;
+  const at = Math.max(cursor, murojaah.resume ?? 0); // sedang mengulang satu ayat: yang sesudahnya tetap dihitung
+  const end = done || at >= allWords.length ? ayahs.length : allWords[at].ayahIndex;
   const read = ayahs.map((_, i) => i).filter(i => i >= start && i < end && !skipped.has(i));
   const wrong = new Set([...mistakes.keys()].map(i => allWords[i].ayahIndex));
   const numbers = list => [...list].map(i => ayahs[i]);
@@ -223,13 +224,13 @@ function renderMurojaahFoot(force) {
   const foot = document.getElementById('murojaah-foot');
   if (!murojaah || !foot) return;
   const state = murojaah.mode === 'baca' ? 'baca' : murojaah.done ? 'done' : 'read';
-  const key = [state, sessionActive, murojaah.note].join('|');
+  const key = [state, sessionActive, murojaah.note, murojaah.mistakes.size].join('|');
   if (key === _footKey && !force) { updateProgress(); return; }
   _footKey = key;
   redraw(foot, { baca: readFoot, done: doneFoot, read: listenFoot }[state]());
 }
 const readFoot = () => `<div class="night-foot raised"><p class="night-status">Mode baca, bacaanmu tidak dicek</p><button class="btn-gold" data-mode>Mulai murojaah</button></div>`;
-const mistakeNote = () => murojaah.note == null ? '' : `<div class="mistake-note" role="status"><p><b>Ada kata yang keliru</b>Ayat ${murojaah.ayahs[murojaah.note]}, ketuk kata merahnya</p><button class="pill-btn" data-repeat="${murojaah.note}">Ulangi ayat</button></div>`;
+const mistakeNote = () => murojaah.note == null ? '' : `<div class="mistake-note" role="status"><p><b>${murojaah.mistakes.size} kata keliru</b>Terakhir di ayat ${murojaah.ayahs[murojaah.note]}</p><button class="pill-btn" data-repeat="${murojaah.note}">Ulangi ayat ${murojaah.ayahs[murojaah.note]}</button></div>`;
 const listenFoot = () => `<div class="night-foot raised">${mistakeNote()}<p class="night-status" role="status" data-status>${murojaahStatus}</p>
   <div class="play-progress" aria-hidden="true"><u style="width:${readingProgress()}%"></u></div>
   <div class="talk-row"><button class="soft-btn" data-restart>${icon('restart', 18)}Ulangi</button>${micButton(sessionActive)}<button class="soft-btn" data-skip>${icon('skip', 18)}Lewati</button></div></div>`;
