@@ -238,6 +238,30 @@
 .summary span { flex: none; color: var(--muted); }
 .summary b { text-align: right; }
 
+/* ── Sambung Ayat ── */
+.pick-row.multi > i { border-radius: 8px; }
+.select-all { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--muted); }
+.range-row { display: flex; align-items: center; gap: 8px; margin: -2px 0 12px; padding: 10px 14px; border-radius: 16px; background: #fff; font-size: 13px; color: var(--muted); }
+.pick-row:has(+ .range-row) { border-bottom: 0; }
+.range-row + .pick-row { border-top: 1px solid var(--rule); }
+.range-row span { flex: 1; }
+.range-row input { width: 64px; min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: #fff; font: 600 16px var(--font); color: var(--text); text-align: center; }
+.dock-note { margin-bottom: 10px; font-size: 14px; font-weight: 600; line-height: 1.45; text-align: center; }
+.score { display: flex; gap: 6px; }
+.score > span { display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 99px; background: rgba(255,255,255,.12); font-weight: 700; }
+.soft-btn.replay { margin: 8px auto 0; }
+.soft-btn:disabled { opacity: .6; }
+.next-ayah { min-height: 96px; margin-top: 18px; padding-top: 14px; border-top: 1px dashed rgba(255,255,255,.25); }
+.next-ayah .ayah-text { color: var(--light); }
+.next-ayah .ayah-label { margin-top: 0; }
+.ayah-text.answer { max-height: 34vh; margin: 8px 0 4px; overflow-y: auto; font-size: 26px; }
+.ayah-text.answer.longest { font-size: 22px; }
+.answer-word { padding: 0 3px; border-radius: 6px; }
+.answer-word.unsure { background: #FFF0C2; color: #6B4A00; }
+.answer-word.wrong, .answer-word.missing { background: #FAD9D5; color: #A3261E; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 10px; }
+.heard { font-size: 13px; text-align: center; color: var(--muted); }
+.heard span { font-family: var(--font-ar); font-size: 18px; line-height: 1.8; }
+
 /* ── Fokus keyboard ── */
 :is(.page-body, .pick-sheet, .night-screen) :is(.btn-primary, .btn-secondary, .btn-gold, .pill-btn):focus-visible { border-radius: 99px !important; }
 .page-body :focus-visible, .pick-sheet :focus-visible { outline: 3px solid #2F9E68; outline-offset: 2px; }

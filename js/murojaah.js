@@ -96,7 +96,8 @@ async function openMurojaah(mode) {
 function closeMurojaah() {
   stopGuide();
   if (sessionActive) stopSession();
-  if (murojaah.done) finishedSurah = murojaah.surah; else saveReview();
+  if (!murojaah.done) saveReview();
+  else if (readingResult().read.length) activityNote = `Selesai mengulang ${surahName(murojaah.surah)}`;
   murojaah = null;
   murojaahPick.from = 1;
   resetReading();

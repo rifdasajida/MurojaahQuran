@@ -68,12 +68,6 @@ body {
 /* interim: kata yg sedang diucapkan - warna oranye */
 
 /* Sambung header buttons — mobile: show below, desktop: show inline */
-.sambung-header-btns-desktop { display: none; }
-.sambung-header-btns-mobile  { display: flex; }
-@media (min-width: 520px) {
-  .sambung-header-btns-desktop { display: flex; }
-  .sambung-header-btns-mobile  { display: none; }
-}
 
 /* ══════════════════════════════════════════
    LAYOUT
@@ -587,41 +581,6 @@ body {
   0%,100%{ background: rgba(45,155,111,.13); box-shadow: 0 0 0 2px rgba(45,155,111,.25); }
   50%{ background: rgba(45,155,111,.30); box-shadow: 0 0 0 3px rgba(45,155,111,.45); }
 }
-.status-row {
-  display: flex; align-items: center; gap: 6px;
-  padding: 3px 0; margin-bottom: 8px;
-}
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted2); transition: background 0.3s; flex-shrink: 0; }
-.status-dot.ok { background: var(--ok); }
-.status-dot.rec { background: var(--err); animation: rec-pulse 1.5s ease infinite; }
-.status-text { font-size: 12px; color: var(--muted); font-weight: 500; flex: 1; }
-
-.mic-btn {
-  width: 56px; height: 56px;
-  border-radius: 50%;
-  background: var(--accent); color: #fff;
-  border: none; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 4px 14px rgba(45,155,111,0.3);
-  transition: all 0.2s; flex-shrink: 0;
-}
-.mic-btn:hover { background: var(--accent-h); transform: scale(1.05); }
-.mic-btn.live { background: var(--err); box-shadow: 0 4px 14px rgba(217,79,79,0.3); animation: rec-pulse 1.5s infinite; }
-.mic-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
-
-.controls-row { display: flex; gap: 8px; align-items: center; }
-.controls-row .btn-icon,
-.btn-icon {
-  flex: 1; padding: 10px;
-  background: var(--surface2); border: 1px solid var(--border);
-  border-radius: 10px; color: var(--muted);
-  font-size: 12px; font-weight: 700;
-  cursor: pointer; font-family: var(--font);
-  transition: all 0.15s;
-  display: flex; align-items: center; justify-content: center; gap: 5px;
-}
-.controls-row .btn-icon:hover,
-.btn-icon:hover { background: var(--accent-soft); color: var(--accent); border-color: rgba(45,155,111,0.2); }
 
 /* Retry banner — compact single-line layout */
 /* Word animations */
@@ -634,8 +593,6 @@ body {
 }
 
 /* Progress bar */
-.progress-bar { height: 3px; background: var(--surface2); border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
-.progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-h)); transition: width 0.3s; border-radius: 2px; width: 0%; }
 
 /* ══════════════════════════════════════════
    MODE BACA / UJI TOGGLE
@@ -776,85 +733,8 @@ body {
 /* ══════════════════════════════════════════
    PAGE: SAMBUNG AYAT
 ══════════════════════════════════════════ */
-.sambung-page { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
-.sambung-prompt-card {
-  background: var(--surface); border-radius: 20px;
-  border: 1px solid var(--border);
-  padding: 20px; box-shadow: var(--shadow-sm);
-  text-align: center;
-}
-.sambung-lbl { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); font-family: var(--font-mono); margin-bottom: 12px; }
-.sambung-prompt-ar {
-  font-family: var(--font-ar);
-  font-size: clamp(24px, 6.4vw, 30px);
-  -webkit-text-stroke: 0.3px currentColor;
-  direction: rtl; text-align: right;
-  color: var(--text-ar); line-height: 2.1;
-  margin-bottom: 10px; min-height: 60px;
-}
-.sambung-surah-info { font-size: 12px; color: var(--muted); font-weight: 600; }
-.sambung-result-ar {
-  font-family: var(--font-ar);
-  font-size: 21px;
-  direction: rtl; text-align: right;
-  line-height: 2.1;
-  padding: 8px 12px; border-radius: 8px;
-  background: var(--surface2);
-  color: var(--muted2);
-}
-.sambung-result-ar.correct { color: #1A6640; background: #D6F0E0; border: 1px solid rgba(45,155,111,0.3); }
-.sambung-result-ar.wrong   { color: #8B1A1A; background: #FDDEDE; border: 1px solid rgba(217,79,79,0.3); }
-
-.sambung-result-ar.near    { color: #1A6640; background: #FFF8E6; border: 1px solid rgba(224,160,42,0.4); }
-.sambung-word.unsure  { color: #8A5A00; background: rgba(240,180,40,0.25); text-decoration: underline dotted rgba(176,120,0,0.7); border-radius: 4px; }
-.sambung-word.wrong,
-.sambung-word.missing { color: #B03030; background: rgba(217,79,79,0.14); text-decoration: underline wavy rgba(217,79,79,0.5); border-radius: 4px; }
-
-.sambung-controls {
-  background: var(--surface); border-radius: 16px;
-  border: 1px solid var(--border); padding: 16px;
-  box-shadow: var(--shadow-sm);
-}
-.sambung-status { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.sambung-score {
-  display: flex; gap: 12px; margin-bottom: 12px;
-  font-size: 12px; font-weight: 700; color: var(--muted);
-}
 .score-ok { color: var(--ok); }
 .score-err { color: var(--err); }
-
-.sambung-chip {
-  display: inline-flex; align-items: center;
-  padding: 6px 12px; border-radius: 100px;
-  border: 1.5px solid var(--border);
-  background: var(--surface2); color: var(--muted);
-  font-size: 12px; font-weight: 700; cursor: pointer;
-  font-family: var(--font); transition: all 0.15s;
-  white-space: nowrap; user-select: none;
-}
-.sambung-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.sambung-chip.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
-
-.sambung-range-row {
-  display: flex; align-items: center; gap: 8px;
-  background: var(--surface2); border: 1px solid var(--border);
-  border-radius: 10px; padding: 8px 10px;
-}
-.sambung-range-name {
-  font-size: 12px; font-weight: 700; color: var(--text);
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.sambung-range-sep { font-size: 11px; color: var(--muted2); flex-shrink: 0; }
-.sambung-range-input {
-  width: 52px; padding: 4px 6px;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 6px; color: var(--text);
-  font-family: var(--font-mono); font-size: 12px; font-weight: 600;
-  text-align: center; outline: none;
-  -moz-appearance: textfield;
-}
-.sambung-range-input::-webkit-inner-spin-button { opacity: 0; }
-.sambung-range-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
 
 /* ══════════════════════════════════════════
    AUTH MODAL
@@ -996,63 +876,8 @@ body {
 }
 
 /* ── Sambung Ayat: score chips inline in header ── */
-.sambung-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 100px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  border: 1px solid transparent;
-  white-space: nowrap;
-}
-.sambung-chip-label {
-  text-transform: uppercase;
-  opacity: 0.85;
-}
-.sambung-chip-value {
-  font-size: 14px;
-  font-weight: 800;
-}
-.sambung-chip-ok {
-  background: var(--ok-soft);
-  color: var(--ok);
-  border-color: rgba(45, 155, 111, 0.18);
-}
-.sambung-chip-err {
-  background: var(--err-soft);
-  color: var(--err);
-  border-color: rgba(217, 79, 79, 0.18);
-}
 
 /* Sambung prompt header: left-align text, chips on the right */
-.sambung-prompt-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-  text-align: left;
-}
-.sambung-prompt-header-text {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-.sambung-prompt-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 2px;
-  text-align: left;
-}
-.sambung-prompt-header .sambung-surah-info {
-  text-align: left;
-  font-weight: 400;
-}
 
 /* ═══════════════════════════════════════════════════════
    ACCESSIBILITY ENHANCEMENTS
