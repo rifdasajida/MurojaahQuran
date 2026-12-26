@@ -194,6 +194,7 @@ function navTo(page) {
     n.removeAttribute('aria-current');
   });
   document.getElementById('page-' + page).classList.add('active');
+  document.body.classList.toggle('full-page', page === 'akun'); // tanpa bar atas dan bawah
   const navBtn = document.getElementById('nav-' + page);
   if (navBtn) {
     navBtn.classList.add('active');
@@ -206,7 +207,7 @@ function navTo(page) {
   try { _announcePageChange(page); } catch(e) {}
   // Update URL — use pushState so back/forward works
   if (location.hash !== '#' + page) {
-    history.pushState({ page }, '', '#' + page);
+    history.pushState({ page, fromApp: true }, '', '#' + page);
   }
   if (page === 'beranda') refreshBeranda();
   if (page === 'setoran') refreshRiwayat();
@@ -240,7 +241,11 @@ function routeFromHash() {
 }
 window.addEventListener('popstate', (e) => {
   if (e.state && e.state.page) navTo(e.state.page);
-  else routeFromHash();
+  else if (location.hash) routeFromHash();
+  else { // alamat awal tanpa #halaman
+    history.replaceState({ page: 'beranda' }, '', '#beranda');
+    navTo('beranda');
+  }
 });
 
 // ════════════════════════════════════════════════════════════
@@ -484,6 +489,7 @@ async function doLogout() {
     sessionStorage.setItem('murajaah_auth_uid', '');
   } catch(e) {}
   if (sbClient) {
+    await forgetPush(); // pengingat.js
     try { await sbClient.auth.signOut(); } catch(e) {}
   }
   currentUser = null;
