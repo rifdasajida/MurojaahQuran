@@ -73,7 +73,7 @@ function reviewSurah(n) {
 // ── Layar bacaan ──
 // mode: 'uji' (ayat disamarkan, bacaan dicek) atau 'baca'
 // mistakes = nomor kata yang keliru dan ucapan yang terdengar, skipped = nomor urut ayat yang dilewati
-// note = nomor urut ayat di banner, dismissed = nomor urut ayat keliru yang bannernya sudah ditutup
+// note = nomor urut ayat di banner: hanya kekeliruan yang terbaru, sisanya ada di ringkasan akhir
 let murojaah = null;
 let murojaahStatus = '';
 const guideAudio = new Audio();
@@ -117,7 +117,7 @@ function restartMurojaah() {
   if (sessionActive) stopSession();
   if (murojaah.mistakes && !murojaah.done) saveReview();
   resetReading();
-  Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), dismissed: new Set(), note: null, done: false, chimed: -1, resume: null });
+  Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), note: null, done: false, chimed: -1, resume: null });
   renderMushaf();
   const button = document.querySelector('#murojaah-session [data-mode]'), testing = murojaah.mode === 'uji';
   button.innerHTML = `${icon(testing ? 'show' : 'hide', 18)}${testing ? 'Baca' : 'Murojaah'}`;
@@ -233,8 +233,7 @@ const readFoot = () => `<div class="night-foot raised"><p class="night-status">M
 const mistakeNote = () => {
   const { note, ayahs } = murojaah;
   if (note == null) return '';
-  const others = pendingMistakes().filter(a => a !== note).map(a => ayahs[a]);
-  return `<div class="mistake-note"><p role="status"><b>Ada yang keliru di ayat ${ayahs[note]}</b>${others.length ? `Ayat ${ayahRanges(others)} juga belum diulang` : ''}</p><div class="button-row"><button class="btn-secondary" data-dismiss>Abaikan</button><button class="btn-primary" data-repeat="${note}">Ulangi ayat ${ayahs[note]}</button></div></div>`;
+  return `<div class="mistake-note"><p role="status"><b>Ada yang keliru di ayat ${ayahs[note]}</b></p><div class="button-row"><button class="btn-secondary" data-dismiss>Abaikan</button><button class="btn-primary" data-repeat="${note}">Ulangi ayat ${ayahs[note]}</button></div></div>`;
 };
 const listenFoot = () => `<div class="night-foot raised">${mistakeNote()}<p class="night-status" role="status" data-status>${murojaahStatus}</p>
   <div class="play-progress" aria-hidden="true"><u style="width:${readingProgress()}%"></u></div>
@@ -299,7 +298,7 @@ document.getElementById('murojaah-session').addEventListener('click', e => {
   else if ('mode' in d) { murojaah.mode = murojaah.mode === 'uji' ? 'baca' : 'uji'; restartMurojaah(); }
   else if ('mic' in d) { stopGuide(); if (sessionActive) stopSession(true); else startSession(); }
   else if (d.repeat) repeatAyah(+d.repeat);
-  else if ('dismiss' in d) { dismissMistakes(); document.querySelector('#murojaah-foot [data-mic]').focus({ preventScroll: true }); }
+  else if ('dismiss' in d) { dismissMistake(); document.querySelector('#murojaah-foot [data-mic]').focus({ preventScroll: true }); }
   else if ('restart' in d) restartMurojaah();
   else if ('skip' in d) skipForward();
 });
