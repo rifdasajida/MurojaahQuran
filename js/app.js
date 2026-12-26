@@ -179,11 +179,14 @@ const PAGE_NAMES = {
   beranda: 'Beranda',
   hafalan: 'Murojaah',
   hafalanku: 'Hafalanku',
-  audio: 'Dengarkan Ayat',
+  audio: 'Ulang Audio',
   sambung: 'Sambung Ayat'
 };
 
 function navTo(page) {
+  closeStreakScreens(false);
+  closePickSheet();
+  closeNightScreens(); // sekalian mematikan mikrofon dan audio
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => {
     n.classList.remove('active');
@@ -195,11 +198,9 @@ function navTo(page) {
     navBtn.classList.add('active');
     navBtn.setAttribute('aria-current', 'page');
   }
+  moveNavMarker();
   document.getElementById('app').scrollTop = 0;
   currentPage = page;
-  // Toggle body class so CSS can lock #app scrolling for the Mode Murajaah page
-  // (which uses its own internal scroll for the mushaf, no outer #app scroll needed)
-  document.body.classList.toggle('page-hafalan-active', page === 'hafalan');
   // Announce page change to screen readers
   try { _announcePageChange(page); } catch(e) {}
   // Update URL — use pushState so back/forward works
@@ -208,7 +209,9 @@ function navTo(page) {
   }
   if (page === 'beranda') refreshBeranda();
   if (page === 'setoran') refreshRiwayat();
-  if (page === 'hafalanku') { renderHafalankuList(); renderHafalankuBeranda(); }
+  if (page === 'hafalan') showMurojaahPage();
+  if (page === 'sambung') showSambungPage();
+  if (page === 'hafalanku') showHafalankuPage();
   // Track pageview for Vercel Analytics
   try {
     if (window.va) window.va('event', { name: 'pageview', data: { page: PAGE_NAMES[page] || page } });
@@ -222,6 +225,7 @@ function navTo(page) {
       page_path: '/' + page
     });
   } catch(e) {}
+  celebrateReading();
 }
 
 // Route from URL hash on load & back/forward
@@ -502,13 +506,13 @@ async function onLoggedIn(user) {
   document.getElementById('topbar-username').textContent = name.length > 12 ? name.substring(0,11)+'…' : name;
   document.getElementById('topbar-user').style.display = 'flex';
   document.getElementById('topbar-login-btn').style.display = 'none';
-  document.getElementById('greeting-name').textContent = `Assalamualaikum, ${name.split(' ')[0]} 👋`;
+  setGreeting(name.split(' ')[0]);
 
   // Gagal memuat TIDAK sama dengan "belum punya data": jangan kirim apa pun ke cloud.
   const hafalan = await loadHafalankuFromCloud();
   if (hafalan.ok) {
     renderHafalankuList();
-    renderHafalankuBeranda();
+    renderHomeHero();
     if (hafalan.needsUpload) syncHafalankuToCloud();
   }
 
@@ -519,18 +523,16 @@ async function onLoggedIn(user) {
   }
   if (!hafalan.ok || !activity.ok) showToast('⚠️ Data belum bisa dimuat dari cloud. Cek koneksi kamu');
 
-  // Update login banner visibility
-  const banner = document.getElementById('hk-login-banner');
-  if (banner) banner.style.display = 'none';
-
+  renderHafalankuList(); // pesan "Kamu belum masuk" hilang
   refreshBeranda();
 }
 
 function onLoggedOut() {
   document.getElementById('topbar-user').style.display = 'none';
   document.getElementById('topbar-login-btn').style.display = 'flex';
-  document.getElementById('greeting-name').textContent = 'Assalamualaikum 👋';
-  updateStreakUI(0, 0);
+  setGreeting('');
+  renderHafalankuList();
+  refreshBeranda();
 }
 
 function showProfileInfo() {
@@ -630,7 +632,7 @@ function _announcePageChange(page) {
     beranda: 'Halaman Beranda',
     hafalan: 'Halaman Mode Murojaah',
     hafalanku: 'Halaman Hafalanku',
-    audio: 'Halaman Dengarkan Ayat',
+    audio: 'Halaman Ulang Audio',
     sambung: 'Halaman Sambung Ayat',
     setoran: 'Halaman Setor Hafalan',
   };
@@ -675,8 +677,9 @@ function hideLoading() {
 //  BERANDA
 // ════════════════════════════════════════════════════════════
 function initBeranda() {
-  renderCalendar();
+  refreshBeranda();
   renderDailyQuote();
+  moveNavMarker();
 }
 
 function renderDailyQuote() {
@@ -701,6 +704,7 @@ function trackDailyActivity(type) {
     dates.sort();
     localStorage.setItem('murajaah_activity_dates', JSON.stringify(dates));
     syncActivityToCloud();
+    queueCelebration();
     if (currentPage === 'beranda') refreshBeranda();
   }
 }
@@ -783,188 +787,9 @@ function calcActivityStreak() {
 }
 
 async function refreshBeranda() {
-  const actDates = getActivityDates();
-  const { streak, total } = calcActivityStreak();
-  updateStreakUI(streak, total);
-  checkPsychTrigger(actDates);
-  renderCalendar(actDates);
-  renderMilestones(streak, total);
-  renderHafalankuBeranda();
-}
-
-function calcStreak(list) {
-  const total = list.length;
-  if (!total) return { streak: 0, total: 0 };
-  const dates = [...new Set(list.map(s => s.date))].sort().reverse();
-  let streak = 0;
-  let d = new Date(); d.setHours(0,0,0,0);
-  for (const dateStr of dates) {
-    const ds = new Date(dateStr); ds.setHours(0,0,0,0);
-    const diff = Math.round((d - ds) / 86400000);
-    if (diff === 0 || diff === 1) { streak++; d = ds; }
-    else break;
-  }
-  return { streak, total };
-}
-
-function updateStreakUI(streak, total) {
-  document.getElementById('stat-streak').textContent = streak;
-  document.getElementById('stat-total').textContent = total;
-  document.getElementById('streak-val').textContent = streak;
-  document.getElementById('total-setoran-val').textContent = total;
-}
-
-function checkPsychTrigger(list) {
-  const banner = document.getElementById('psych-banner');
-  const today = localDateStr();
-  const hasToday = list.includes ? list.includes(today) : list.some(s => s.date === today);
-  if (hasToday) { banner.classList.add('hidden'); return; }
-  
-  const hour = new Date().getHours();
-  let title, sub, icon;
-  if (hour < 12) {
-    icon = '🌅';
-    title = 'Mulai hari dengan murajaah!';
-    sub = 'Pagi adalah waktu terbaik. Tap untuk mulai sekarang.';
-  } else if (hour < 17) {
-    icon = '⏰';
-    title = 'Belum aktif hari ini';
-    sub = 'Jangan putus streakmu! Luangkan 5 menit untuk murajaah.';
-  } else {
-    icon = '🌙';
-    title = 'Hari hampir berakhir!';
-    sub = 'Yuk segera murojaah. Luangkan waktu 5 menit saja untuk jaga keistiqomahanmu. Semangat!';
-  }
-  document.getElementById('psych-icon').textContent = icon;
-  document.getElementById('psych-title').textContent = title;
-  document.getElementById('psych-sub').textContent = sub;
-  banner.classList.remove('hidden');
-}
-
-let _milestoneIdx = 0;
-let _milestoneTimer = null;
-let _milestoneCards = [];
-
-function renderMilestones(streak, total) {
-  const el = document.getElementById('milestone-stack');
-  if (!el) return;
-
-  const STREAK_MS = [
-    { days: 3,   icon: '🌱', label: '3 Hari Istiqomah',   arabic: 'البداية',
-      motivActive: n => `${n} hari lagi — yuk bangun kebiasaan baik!`,
-      motivDone: 'Hebat! Kamu sudah mulai istiqomah 🌱' },
-    { days: 7,   icon: '🔥', label: '7 Hari Istiqomah',   arabic: 'أسبوع',
-      motivActive: n => `${n} hari lagi — satu pekan penuh menanti!`,
-      motivDone: 'Allahumma barik! Satu pekan istiqomah 🔥' },
-    { days: 14,  icon: '⚡', label: '14 Hari Istiqomah',  arabic: 'عادة',
-      motivActive: n => `${n} hari lagi — kebiasaan sedang terbentuk!`,
-      motivDone: 'Dua pekan — kebiasaan sudah tertanam ⚡' },
-    { days: 30,  icon: '🏆', label: '30 Hari Istiqomah',  arabic: 'شهر',
-      motivActive: n => `${n} hari lagi — satu bulan hampir tercapai!`,
-      motivDone: 'Masyaa Allah! Satu bulan penuh 🏆' },
-    { days: 60,  icon: '💎', label: '60 Hari Istiqomah',  arabic: 'ثبات',
-      motivActive: n => `${n} hari lagi — kamu luar biasa!`,
-      motivDone: 'Dua bulan! Kamu hafidz sejati 💎' },
-    { days: 100, icon: '👑', label: '100 Hari Istiqomah', arabic: 'إتقان',
-      motivActive: n => `${n} hari lagi — 100 hari menanti!`,
-      motivDone: 'Subhanallah! 100 hari istiqomah 👑' },
-  ];
-  const TOTAL_MS = [
-    { count: 10,  icon: '📖', label: '10 Setoran',
-      motivActive: n => `${n} setoran lagi — terus semangat!`,
-      motivDone: '10 setoran tercapai! Konsisten terus ya 📖' },
-    { count: 50,  icon: '📚', label: '50 Setoran',
-      motivActive: n => `${n} setoran lagi — hafalan makin kuat!`,
-      motivDone: '50 setoran! Hafalan makin kokoh 📚' },
-    { count: 100, icon: '🎓', label: '100 Setoran',
-      motivActive: n => `${n} setoran lagi — menuju 100!`,
-      motivDone: 'Subhanallah! 100 kali murajaah 🎓' },
-  ];
-
-  // Build pool: hanya 1 done terakhir + 1 active + 1 total active
-  const cards = [];
-
-  // Last achieved streak milestone
-  const lastDone = [...STREAK_MS].reverse().find(m => streak >= m.days);
-  if (lastDone) {
-    cards.push({ icon: lastDone.icon, label: lastDone.label, arabic: lastDone.arabic,
-      state: 'done', badge: '✓ Tercapai', pct: 100, sub: lastDone.motivDone });
-  }
-
-  // Next streak target
-  const nextStreak = STREAK_MS.find(m => streak < m.days);
-  if (nextStreak) {
-    const pct = Math.round((streak / nextStreak.days) * 100);
-    cards.push({ icon: nextStreak.icon, label: nextStreak.label, arabic: nextStreak.arabic,
-      state: 'active', badge: `${streak}/${nextStreak.days} hari`,
-      pct, sub: nextStreak.motivActive(nextStreak.days - streak) });
-  } else {
-    // All streak milestones done — show champion card
-    cards.push({ icon: '👑', label: 'Semua target streak tercapai!', arabic: 'إتقان',
-      state: 'done', badge: '✓ Semua', pct: 100,
-      sub: 'Masyaa Allah — kamu sudah melampaui 100 hari istiqomah!' });
-  }
-
-  // Total setoran cards removed — streak only
-
-  _milestoneCards = cards;
-
-  // Stop old timer
-  if (_milestoneTimer) { clearInterval(_milestoneTimer); _milestoneTimer = null; }
-
-  // Clamp index
-  _milestoneIdx = _milestoneIdx % cards.length;
-
-  _renderOneMilestone(el);
-
-  // Auto-rotate every 4s if more than 1 card
-  if (cards.length > 1) {
-    _milestoneTimer = setInterval(() => {
-      _milestoneIdx = (_milestoneIdx + 1) % _milestoneCards.length;
-      const el2 = document.getElementById('milestone-stack');
-      if (el2) _renderOneMilestone(el2);
-    }, 4000);
-  }
-}
-
-function _renderOneMilestone(el) {
-  const cards = _milestoneCards;
-  if (!cards.length) { el.innerHTML = ''; return; }
-  const m = cards[_milestoneIdx];
-  const dots = cards.length > 1
-    ? `<div style="display:flex;gap:5px;justify-content:center;margin-top:10px">
-        ${cards.map((_,i) => `<div style="width:${i===_milestoneIdx?16:6}px;height:6px;border-radius:3px;background:${i===_milestoneIdx?'var(--accent)':'var(--border)'};transition:all 0.3s"></div>`).join('')}
-       </div>`
-    : '';
-  el.innerHTML = `
-    <div class="milestone-card ${m.state}" data-ar="${m.arabic}" onclick="_milestoneNext()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();_milestoneNext()}" role="button" tabindex="0" aria-label="Milestone: ${escapeHtml(m.label)}, ${m.pct} persen selesai" style="cursor:pointer">
-      <div class="milestone-icon" aria-hidden="true">${m.icon}</div>
-      <div class="milestone-body">
-        <div class="milestone-title">${m.label}</div>
-        <div class="milestone-sub">${m.sub}</div>
-        <div class="milestone-progress-wrap" role="progressbar" aria-valuenow="${m.pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress ${escapeHtml(m.label)}">
-          <div class="milestone-progress-fill" style="width:${m.pct}%"></div>
-        </div>
-      </div>
-      <div class="milestone-badge" aria-hidden="true">${m.badge}</div>
-    </div>
-    ${dots}`;
-}
-
-function _milestoneNext() {
-  if (!_milestoneCards.length) return;
-  _milestoneIdx = (_milestoneIdx + 1) % _milestoneCards.length;
-  const el = document.getElementById('milestone-stack');
-  if (el) _renderOneMilestone(el);
-  // Reset auto-rotate timer
-  if (_milestoneTimer) { clearInterval(_milestoneTimer); _milestoneTimer = null; }
-  if (_milestoneCards.length > 1) {
-    _milestoneTimer = setInterval(() => {
-      _milestoneIdx = (_milestoneIdx + 1) % _milestoneCards.length;
-      const el2 = document.getElementById('milestone-stack');
-      if (el2) _renderOneMilestone(el2);
-    }, 4000);
-  }
+  renderHomeHero();
+  renderTargetCard();
+  renderCalendar(getActivityDates());
 }
 
 // Calendar state — tracks which month is currently displayed
@@ -1028,10 +853,9 @@ function renderCalendar(setoranDates = []) {
     if (isCurrentMonth && d === todayDate) el.classList.add('today');
     if (setoranDates.includes(dateStr)) {
       el.classList.add('has-setoran');
-      el.innerHTML = `${d}<span class="cal-check">✓</span>`;
-    } else {
-      el.textContent = d;
+      el.setAttribute('aria-label', `${d}, aktif`);
     }
+    el.textContent = d;
     grid.appendChild(el);
   }
 }
@@ -1838,7 +1662,7 @@ function alignReading(tokens, words, starts) {
   while (back[i][j]) {
     const b=back[i][j];
     if (b.extra&&ops.length&&ops[0].type==='match') ops[0].extra=true;
-    for (let k=1;k<=b.dj;k++) ops.unshift(b.di?{type:'match',ref:from+j-k,sim:b.sim}:{type:'skip',ref:from+j-k});
+    for (let k=1;k<=b.dj;k++) ops.unshift(b.di?{type:'match',ref:from+j-k,sim:b.sim,heard:[i-b.di,i]}:{type:'skip',ref:from+j-k});
     i-=b.di; j-=b.dj;
   }
   return {score,ops,end:ops.length?ops[ops.length-1].ref+1:Math.min(from+j,words.length)};
@@ -1847,7 +1671,7 @@ function alignReading(tokens, words, starts) {
 function judgeReading(tokens, words, starts) {
   const {score,ops,end}=alignReading(tokens,words,starts);
   const verdicts=ops.map((op,k)=>{
-    if (op.type==='match') return {ref:op.ref,verdict:op.sim>=SIM_OK&&!op.extra?'ok':op.sim>=SIM_UNSURE?'unsure':'wrong'};
+    if (op.type==='match') return {ref:op.ref,heard:op.heard,verdict:op.sim>=SIM_OK&&!op.extra?'ok':op.sim>=SIM_UNSURE?'unsure':'wrong'};
     // Kata pendek sering hilang di pengenal suara; begitu juga satu kata pertama
     // setelah mikrofon menyala lagi. Selain itu, berarti terlewat.
     const alone=ops[k-1]?.type!=='skip'&&ops[k+1]?.type!=='skip';
@@ -1871,11 +1695,11 @@ function stripOpening(tokens, next) {
 // ════════════════════════════════════════════════════════════
 //  CEK HAFALAN STATE
 // ════════════════════════════════════════════════════════════
-let currentSurah=68, allWords=[], allAyahs=[], cursor=0, currentAyahIndex=0;
-let sessionActive=false, correctCount=0, wrongCount=0;
+// Halaman dan layar bacaannya ada di murojaah.js; di sini mesin pendengar dan penilainya
+let currentSurah=1, allWords=[], allAyahs=[], cursor=0, currentAyahIndex=0;
+let sessionActive=false;
 let rec=null, recRunning=false, processingResult=false;
 let lastTranscriptTime=0, silenceTimeout=null, transcriptBuffer=[];
-let sessionRunStart=-1;
 let retryMode=false, retryCursor=-1, retryAyahStart=-1;
 
 // ════════════════════════════════════════════════════════════
@@ -1939,128 +1763,20 @@ function playWrongSound(){
 }
 
 // ════════════════════════════════════════════════════════════
-//  MUSHAF RENDER + WORD LIST
-// ════════════════════════════════════════════════════════════
-async function loadSurah(){
-  const sel=document.getElementById('hafalanSurahSel');
-  const num=parseInt(sel.value);
-  currentSurah=num;
-  localStorage.setItem('murajaah_last_surah', num);
-  sessionActive=false;
-  if(rec){try{rec.stop();}catch(e){}rec=null;recRunning=false;}
-  setMicOff();
-  document.getElementById('mushafBody').innerHTML='<div style="text-align:center;padding:40px;color:var(--muted)">Memuat...</div>';
-  const surah=await loadDynamicSurah(num);
-  if(!surah){document.getElementById('mushafBody').innerHTML='<div style="text-align:center;padding:40px;color:var(--err)">Gagal memuat surah</div>';return;}
-  renderMushaf(surah);
-  populateAyatSel(surah);
-}
-
-function renderMushaf(surah){
-  const body=document.getElementById('mushafBody');
-  body.innerHTML='';
-  allWords=[];allAyahs=[];cursor=0;currentAyahIndex=0;
-  if(surah.bismillah&&surah.num!==1&&surah.num!==9){
-    const bis=document.createElement('div');
-    bis.className='bismillah';
-    bis.textContent=SURAHS[1].ayahs[0].words.join(' ');
-    body.appendChild(bis);
-  }
-  surah.ayahs.forEach((ayah,ayahIdx)=>{
-    const row=document.createElement('div');
-    row.className='ayah-row';
-    row.dataset.ayahIndex=ayahIdx;
-    const num=document.createElement('span');
-    num.className='ayah-number';num.textContent=ayah.n;
-    ayah.words.forEach((word,wordIdx)=>{
-      const w=document.createElement('span');
-      w.className='w idle';
-      w.textContent=word.replace(/ /g,'\u00A0')+' '; // tanda waqaf tidak boleh pindah baris dari katanya
-      w.dataset.wordIndex=allWords.length;
-      const norm=normalizeArabic(word);
-      const normStrict=normalizeArabicStrict(word);
-      allWords.push({el:w,norm,normStrict,ref:word,original:word,ayahIndex:ayahIdx,wordIndexInAyah:wordIdx,ayahN:ayah.n});
-      // Nomor ayat selalu sebaris dengan kata terakhir
-      if(wordIdx===ayah.words.length-1){
-        const end=document.createElement('span');
-        end.className='ayah-end';
-        end.append(w,num);
-        row.appendChild(end);
-      } else row.appendChild(w);
-    });
-    body.appendChild(row);
-    allAyahs.push(row);
-  });
-  prepareRefWords(allWords, surah.num);
-  wrongRepeat={idx:-1,count:0};
-  // apply start ayat filter
-  const startAyat=parseInt(document.getElementById('hafalanAyatSel')?.value||1);
-  const startAyahIdx=surah.ayahs.findIndex(a=>a.n>=startAyat);
-  if(startAyahIdx>0){
-    // mark words before startAyat as passed
-    let idx=0;
-    for(let ai=0;ai<startAyahIdx;ai++){
-      for(let wi=0;wi<surah.ayahs[ai].words.length;wi++){
-        if(allWords[idx])allWords[idx].el.className='w passed';
-        idx++;
-      }
-    }
-    cursor=idx;currentAyahIndex=startAyahIdx;
-  }
-  updateProgress();highlightCursor();updateCurrentAyahHighlight();
-  document.getElementById('audioStartAyah').max=surah.ayahs.length;
-  document.getElementById('audioEndAyah').max=surah.ayahs.length;
-  document.getElementById('audioEndAyah').value=Math.min(5,surah.ayahs.length);
-}
-
-function populateAyatSel(surah){
-  const sel=document.getElementById('hafalanAyatSel');
-  sel.innerHTML=surah.ayahs.map(a=>`<option value="${a.n}">${a.n}</option>`).join('');
-}
-function syncStartAyat(){
-  const surah=SURAHS[currentSurah];
-  if(surah)renderMushaf(surah);
-}
-function highlightCursor(){
-  // Only highlight cursor in Mode Uji
-  if(murojaahMode !== 'uji') return;
-  allWords.forEach((w,i)=>{
-    if(i===cursor){
-      if(retryMode&&i===retryAyahStart)w.el.className='w retry-cursor';
-      else if(['w idle','w skipped','w passed'].includes(w.el.className))w.el.className='w cursor';
-    } else if(w.el.className==='w cursor'||w.el.className==='w retry-cursor'){
-      w.el.className='w idle';
-    } else if(i<cursor&&w.el.className==='w idle'){
-      w.el.className='w passed';
-    }
-  });
-  if(cursor<allWords.length){
-    allWords[cursor].el.scrollIntoView({behavior:'smooth',block:'center'});
-  }
-}
-function updateCurrentAyahHighlight(){
-  allAyahs.forEach((ayah,idx)=>ayah.classList.toggle('current-reading',idx===currentAyahIndex));
-}
-function updateProgress(){
-  const pct=allWords.length?Math.round(cursor/allWords.length*100):0;
-  document.getElementById('progFill').style.width=pct+'%';
-}
-function setDot(state,text){
-  const dot=document.getElementById('statusDot');
-  dot.className='status-dot'+(state==='ok'?' ok':state==='rec'?' rec':'');
-  const txt=document.getElementById('statusText');
-  if(txt)txt.textContent=text;
-}
-function log(msg){setDot('ok',msg);}
-function setMicOff(){
-  document.getElementById('btnMic').classList.remove('live');
-  setDot('','Siap');
-}
-
-// ════════════════════════════════════════════════════════════
 //  SESSION CONTROL
 // ════════════════════════════════════════════════════════════
-function toggleSession(){if(sessionActive)stopSession();else startSession();}
+// Ayat yang selesai dibaca sejak apresiasi terakhir, untuk isi pesannya
+let ayahsRead=new Set();
+let activityNote=''; // pesan khusus, misalnya surah selesai diulang atau jumlah soal
+function celebrateReading(){
+  const read=[...ayahsRead], note=activityNote;
+  ayahsRead.clear();
+  activityNote='';
+  if(note)return celebrateIfPending(note);
+  const surahs=[...new Set(read.map(k=>k.split(':')[0]))];
+  const where=surahs.length===1?' '+JUZ_SURAHS[surahs[0]].name:'';
+  return celebrateIfPending(read.length?`${read.length} ayat${where} sudah dibaca`:'Kegiatan hari ini sudah tercatat');
+}
 // Pesan untuk error pengenalan suara yang tidak akan hilang dengan mencoba lagi
 function speechErrorText(code){
   const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -2081,7 +1797,6 @@ let srFailures = 0, srHeard = false, srNotHeardTimer = null, srNotHeard = false;
 function failSession(code){
   stopSession();
   setDot('', speechErrorText(code) || `Pengenalan suara berhenti${code ? ` (${code})` : ''}. Coba lagi.`);
-  showToast('❌ Suara tidak bisa ditangkap');
 }
 function startRec(){
   try{ rec.start(); }
@@ -2097,9 +1812,7 @@ function startSession(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){showToast('❌ Browser tidak mendukung speech recognition');return;}
   if(!setupRec()){showToast('❌ Gagal setup mikrofon');return;}
-  sessionActive=true;transcriptBuffer=[];lastTranscriptTime=Date.now();sessionRunStart=cursor;
-  // Track activity
-  trackDailyActivity('murojaah');
+  sessionActive=true;transcriptBuffer=[];lastTranscriptTime=Date.now();
 
   // Sesi baru: jangan bawa sisa sesi sebelumnya
   window._lastProcessedText=null;
@@ -2113,12 +1826,10 @@ function startSession(){
 
   window.srWarmingUp=true;
   window._interimDisplayTimer=null;
-  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)log('✅ Siap — mulai membaca');},_SR_WARMUP_MS);
-  const micBtn = document.getElementById('btnMic');
-  micBtn.classList.add('live');
-  micBtn.setAttribute('aria-pressed', 'true');
-  micBtn.setAttribute('aria-label', 'Hentikan sesi murojaah');
+  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)setDot('ok',retryMode?`Baca ulang ayat ${allWords[retryCursor].ayahN} dari awal`:'Silakan mulai membaca');},_SR_WARMUP_MS);
+  setDot('rec','Sebentar, menyiapkan mikrofon');
   startRec();
+  renderMurojaahFoot();
 }
 function stopSession(){
   sessionActive=false;
@@ -2128,11 +1839,7 @@ function stopSession(){
   // Buang recognizer-nya: kalau dipakai lagi, kalimat pertama sesi berikutnya terlewat
   if(rec){ rec._finalBuffer=''; try{rec.stop();}catch(e){} rec=null; }
   recRunning=false;setMicOff();
-  const micBtn = document.getElementById('btnMic');
-  if (micBtn) {
-    micBtn.setAttribute('aria-pressed', 'false');
-    micBtn.setAttribute('aria-label', 'Mulai sesi murojaah');
-  }
+  renderMurojaahFoot();
 }
 function setupRec(){if(rec)return true;rec=createRec();return!!rec;}
 // Deteksi platform
@@ -2160,7 +1867,7 @@ function createRec(){
   r.onstart=()=>{
     if(rec!==r)return;
     recRunning=true;
-    if(!srNotHeard&&Date.now()-lastVerdictAt>VERDICT_SHOW_MS)setDot('rec','Mendengarkan...');
+    if(!srNotHeard&&Date.now()-lastVerdictAt>VERDICT_SHOW_MS)setDot('rec','Mendengarkan bacaanmu…');
   };
 
   // Buffer akumulasi final
@@ -2169,7 +1876,7 @@ function createRec(){
   r.onresult=(e)=>{
     if(!sessionActive||rec!==r)return;
     srHeard=true; srFailures=0;
-    if(srNotHeard){srNotHeard=false;setDot('rec','Mendengarkan...');}
+    if(srNotHeard){srNotHeard=false;setDot('rec','Mendengarkan bacaanmu…');}
     if(window.srWarmingUp)return;
 
     let newFinal='', interim='';
@@ -2207,11 +1914,6 @@ function createRec(){
       }
 
       r._finalBuffer += ' ' + newFinal.trim();
-      const accumulated = r._finalBuffer.trim();
-
-      const ctRow=document.getElementById('capturedTextRow');
-      const ctAr=document.getElementById('capturedTextAr');
-      if(ctRow&&ctAr){ctRow.style.display='block';ctAr.textContent=accumulated;ctAr.style.color='var(--accent-dark)';}
 
       // Fixed deadline — set timer ONCE, don't reset
       if(!window._hafaFeedbackTimer){
@@ -2241,12 +1943,9 @@ function createRec(){
           const w=allWords[cursor];
           if(!['w correct','w unsure','w wrong','w passed'].includes(w.el.className)){
             w.el.className='w interim';
-            w.el.scrollIntoView({behavior:'smooth',block:'center'});
           }
         }
-        const ctRow=document.getElementById('capturedTextRow');
-        const ctAr=document.getElementById('capturedTextAr');
-        if(ctRow&&ctAr){ctRow.style.display='block';ctAr.textContent=interim+' ⏳';ctAr.style.color='#B05A00';}
+        setDot('rec','Suaramu tertangkap…');
       };
       if(_SR_INTERIM_DELAY===0) applyInterim();
       else window._interimDisplayTimer=setTimeout(applyInterim, _SR_INTERIM_DELAY);
@@ -2260,9 +1959,8 @@ function createRec(){
     if(speechErrorText(e.error)||++srFailures>=SR_MAX_FAILURES)failSession(e.error);
   };
   r.onend=()=>{
-    if(rec!==r)return; // sesi sudah dihentikan atau sudah diganti
+    if(rec!==r||!sessionActive)return; // sesi sudah dihentikan atau sudah diganti
     recRunning=false;
-    if(!sessionActive){setMicOff();return;}
     // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
     if(!r._finalBuffer.trim() && r._lastInterim &&
        normalizeArabic(r._lastInterim)!==normalizeArabic(window._lastProcessedText||'')){
@@ -2279,6 +1977,7 @@ function createRec(){
         window._lastProcessedText = finalText;
         const tokens = finalText.split(/\s+/).filter(Boolean);
         if(tokens.length > 0) processTokensStream(tokens);
+        if(!sessionActive)return; // ada yang keliru atau surahnya selesai
       }
     }
     // Clear any pending timer from old rec
@@ -2356,6 +2055,8 @@ function processTokensStream(rawTokens){
   let tokens=spokenTokens(rawTokens);
   if(allWords[cursor].wordIndexInAyah===0)tokens=stripOpening(tokens,allWords.slice(cursor,cursor+2));
   if(!tokens.length)return;
+  // Ucapan aslinya, urutannya sama dengan tokens
+  const spoken=rawTokens.flatMap(t=>_digitsToArabic(t).split(/\s+/)).filter(t=>canonArabic(t)).slice(-tokens.length);
   const startCursor=cursor;
   const startAyahIdx=allWords[cursor].ayahIndex;
   const {verdicts,end}=judgeFromCursor(tokens);
@@ -2370,6 +2071,7 @@ function processTokensStream(rawTokens){
     if(wrongRepeat.count>=MAX_SAME_WRONG){
       firstWrong.verdict='unsure';
       wrongRepeat={idx:-1,count:0};
+      murojaah.mistakes.delete(firstWrong.ref);
       firstWrong=verdicts.find(v=>v.verdict==='wrong');
     }
   }
@@ -2384,7 +2086,7 @@ function processTokensStream(rawTokens){
 
   if(firstWrong){
     playWrongSound();
-    enterRetryMode(firstWrong.ref);
+    enterRetryMode(firstWrong.ref, firstWrong.heard?spoken.slice(...firstWrong.heard).join(' '):'');
     if(rec){ rec._finalBuffer=''; }
     clearTimeout(window._hafaFeedbackTimer);
     window._hafaFeedbackTimer=null;
@@ -2396,7 +2098,7 @@ function processTokensStream(rawTokens){
     if(end<=retryCursor){
       cursor=end;
       highlightCursor();
-      setDot('ok','✓ Lanjut...');
+      setDot('ok','Lanjut…');
       return;
     }
     for(let i=retryAyahStart;i<verdicts[0].ref;i++){
@@ -2409,16 +2111,18 @@ function processTokensStream(rawTokens){
 
   if(checkAyahComplete(startAyahIdx)){
     playCorrectSound();
-    sessionRunStart=cursor;
+    const lastDone=cursor<allWords.length?allWords[cursor].ayahIndex-1:allWords[allWords.length-1].ayahIndex;
+    for(let i=startAyahIdx;i<=lastDone;i++)ayahsRead.add(currentSurah+':'+i);
+    trackDailyActivity('murojaah');
     const newAyah=cursor<allWords.length?allWords[cursor].ayahIndex:currentAyahIndex;
     if(newAyah!==currentAyahIndex){currentAyahIndex=newAyah;updateCurrentAyahHighlight();}
-    setDot('ok',unsure?'✓ Ayat selesai. Kata kuning kurang jelas, cek lagi ya':'✓ Ayat selesai — lanjut!');
+    setDot('ok',unsure?'Ayat selesai. Kata kuning kurang jelas, cek lagi ya':'Ayat selesai, lanjut');
     if(rec){ rec._finalBuffer=''; }
     clearTimeout(window._hafaFeedbackTimer);
     window._hafaFeedbackTimer=null;
     window._lastProcessedText=null;
   } else {
-    setDot('ok',unsure?'✓ Lanjut. Kata kuning kurang jelas terdengar':'✓ Lanjut...');
+    setDot('ok',unsure?'Lanjut. Kata kuning kurang jelas terdengar':'Lanjut…');
   }
   highlightCursor();
 
@@ -2435,18 +2139,11 @@ function checkAyahComplete(ayahIdx){
   return true;
 }
 
-function markWrongAndRetry(wordIdx){
-  if(wordIdx>=allWords.length)return;
-  allWords[wordIdx].el.className='w wrong';
-  playWrongSound();
-  enterRetryMode(wordIdx);
-  setDot('warn','⚠️ Bacaan tidak sesuai — cek kata yang disorot merah');
-}
-
 // ════════════════════════════════════════════════════════════
 //  RETRY MODE
 // ════════════════════════════════════════════════════════════
-function enterRetryMode(wrongWordIdx){
+// heard = ucapan yang tertangkap untuk kata itu, kosong kalau katanya terlewat
+function enterRetryMode(wrongWordIdx, heard){
   retryMode=true;retryCursor=wrongWordIdx;
   const wrongWord=allWords[wrongWordIdx];if(!wrongWord)return;
   const wrongAyah=wrongWord.ayahIndex;
@@ -2459,23 +2156,20 @@ function enterRetryMode(wrongWordIdx){
   cursor=returnIdx;
   if(allWords[returnIdx]?.el)allWords[returnIdx].el.className='w retry-cursor';
   currentAyahIndex=wrongAyah;updateCurrentAyahHighlight();
-  sessionRunStart=returnIdx;
-  document.getElementById('retryWord').textContent=wrongWord.original||wrongWord.norm;
-  document.getElementById('retryBanner').classList.add('show');
-  wrongWord.el.closest('.ayah-row')?.scrollIntoView({behavior:'smooth',block:'center'});
-  setDot('warn','\uD83D\uDD01 Ulangi dari kata yang disorot');
+  murojaah.mistakes.add(wrongWordIdx);
+  murojaah.heard=heard;
+  stopSession(); // baca ulang kalau sudah siap, lewat tombolnya
+  scrollToWord(wrongWord.el);
 }
 function exitRetryMode(){
   allWords.forEach(w=>{if(w.el?.className==='w retry-cursor')w.el.className='w idle';});
   retryMode=false;retryCursor=-1;retryAyahStart=-1;
-  document.getElementById('retryBanner').classList.remove('show');
-  const suggEl=document.getElementById('retrySuggestion');
-  if(suggEl)suggEl.style.display='none';
-  window._retryWordInfo=null;
+  renderMurojaahFoot();
 }
 function skipWrongWord(){
   if(retryCursor>=0&&retryCursor<allWords.length){
     const wrongAyah=allWords[retryCursor].ayahIndex;
+    murojaah.skipped.add(wrongAyah);
     let nextIdx=retryCursor;
     while(nextIdx<allWords.length&&allWords[nextIdx].ayahIndex===wrongAyah){
       if(allWords[nextIdx].el.className!=='w correct')allWords[nextIdx].el.className='w skipped';
@@ -2483,10 +2177,8 @@ function skipWrongWord(){
     }
     cursor=nextIdx;
     if(cursor<allWords.length)currentAyahIndex=allWords[cursor].ayahIndex;
-    sessionRunStart=cursor;
   }
-  exitRetryMode();highlightCursor();updateCurrentAyahHighlight();
-  log('\u23ED Ayat dilewati');
+  exitRetryMode();afterSkip();
 }
 function skipForward(){
   // If currently in retry mode (after a wrong word), use the original behavior
@@ -2498,6 +2190,7 @@ function skipForward(){
   if (cursor >= allWords.length) return;
   const curAyah = allWords[cursor] ? allWords[cursor].ayahIndex : currentAyahIndex;
   let nextIdx = cursor;
+  murojaah.skipped.add(curAyah);
   // Mark remaining words of current ayah as skipped
   while (nextIdx < allWords.length && allWords[nextIdx].ayahIndex === curAyah) {
     if (allWords[nextIdx].el.className !== 'w correct') allWords[nextIdx].el.className = 'w skipped';
@@ -2505,216 +2198,17 @@ function skipForward(){
   }
   cursor = nextIdx;
   if (cursor < allWords.length) currentAyahIndex = allWords[cursor].ayahIndex;
-  sessionRunStart = cursor;
-  highlightCursor();
-  updateCurrentAyahHighlight();
-  log('\u23ED Ayat dilewati');
+  afterSkip();
 }
-function resetSession(){
-  stopSession();cursor=0;correctCount=0;wrongCount=0;currentAyahIndex=0;
-  clearTimeout(window._hafaFeedbackTimer); window._hafaFeedbackTimer=null;
-  clearTimeout(window._interimDisplayTimer); window._interimDisplayTimer=null;
-  if(rec) { rec._finalBuffer=''; }
-  window._lastProcessedText = null;
-
-  allWords.forEach(w=>w.el.className='w idle');
-  document.getElementById('retryBanner').classList.remove('show');
-  document.getElementById('progFill').style.width='0%';
-  // karaoke mode — no transcript bar
-  retryMode=false;retryCursor=-1;retryAyahStart=-1;
-  // reset captured text bar
-  const ctRow=document.getElementById('capturedTextRow');
-  const ctAr=document.getElementById('capturedTextAr');
-  if(ctRow)ctRow.style.display='none';
-  if(ctAr){ctAr.textContent='—';ctAr.style.color='var(--accent-dark)';}
-  if(allWords.length)highlightCursor();
-  updateCurrentAyahHighlight();setDot('','\u0633\u064A\u0627\u067E');
-}
-// ════════════════════════════════════════════════════════════
-//  PLAY CORRECT PRONUNCIATION via Quran Audio API
-// ════════════════════════════════════════════════════════════
-let _retryAudioEl=null;
-async function playWrongWordAudio(){
-  const info=window._retryWordInfo;
-  if(!info){showToast('Info kata tidak tersedia');return;}
-  const btn=document.getElementById('retryAudioBtn');
-  if(btn){btn.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';btn.style.background='var(--err)';}
-  // Stop existing
-  if(_retryAudioEl){_retryAudioEl.pause();_retryAudioEl=null;}
-  // Try Quran Foundation audio for the ayah
-  const url=`https://verses.quran.foundation/Shaatri/${String(info.surah).padStart(3,'0')}${String(info.ayah).padStart(3,'0')}.mp3`;
-  try{
-    const a=new Audio(url);
-    _retryAudioEl=a;
-    a.onended=()=>{
-      if(btn){btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';btn.style.background='var(--accent)';}
-    };
-    a.onerror=()=>{
-      showToast('Audio tidak tersedia untuk ayat ini');
-      if(btn){btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';btn.style.background='var(--accent)';}
-    };
-    await a.play();
-  }catch(e){
-    showToast('Gagal memutar audio');
-    if(btn){btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';btn.style.background='var(--accent)';}
-  }
-}
-
-function onSurahComplete(){
-  stopSession();setDot('ok','\uD83C\uDF89 Selesai!');
-  showToast('Masyaa Allah! 🌙 Surah selesai!');
+function afterSkip(){
+  updateProgress();highlightCursor();updateCurrentAyahHighlight();
+  if(sessionActive)setDot('ok','Ayat dilewati');
+  if(cursor>=allWords.length)onSurahComplete();
 }
 
 // ════════════════════════════════════════════════════════════
-//  AUDIO REPEAT
+//  SAMBUNG AYAT: daftar juz dan penilaian jawaban (halamannya ada di sambung.js)
 // ════════════════════════════════════════════════════════════
-let audioPlaying=false,audioCurrentRepeat=0,audioCurrentAyah=0,audioTimeoutId=null,audioCurrentSurah=parseInt(localStorage.getItem('murajaah_last_audio_surah'))||1;
-let audioCurrentEl=null; // track elemen audio yg sedang diputar
-function getAudioUrl(s,a){return `https://everyayah.com/data/Alafasy_128kbps/${String(s).padStart(3,'0')}${String(a).padStart(3,'0')}.mp3`;}
-function syncAudioSurah(){
-  audioCurrentSurah=parseInt(document.getElementById('audioSurahSel').value);
-  localStorage.setItem('murajaah_last_audio_surah',audioCurrentSurah);
-  // Update max attribute on ayah inputs based on selected surah's ayah count
-  const meta = JUZ_SURAHS[audioCurrentSurah] || SURAHS[audioCurrentSurah];
-  const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-  const startEl = document.getElementById('audioStartAyah');
-  const endEl = document.getElementById('audioEndAyah');
-  startEl.max = maxAyah;
-  endEl.max = maxAyah;
-  // Clamp current values if surah changed to a smaller surah
-  if (parseInt(startEl.value) > maxAyah) startEl.value = 1;
-  if (parseInt(endEl.value) > maxAyah) endEl.value = maxAyah;
-}
-
-// Validate ayah range: clamp to [1, surah max], and enforce to >= from
-function validateAudioAyahRange(changedField) {
-  const startEl = document.getElementById('audioStartAyah');
-  const endEl = document.getElementById('audioEndAyah');
-  const meta = JUZ_SURAHS[audioCurrentSurah] || SURAHS[audioCurrentSurah];
-  const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-
-  let from = parseInt(startEl.value);
-  let to = parseInt(endEl.value);
-
-  // Clamp to valid range [1, maxAyah]
-  if (isNaN(from) || from < 1) from = 1;
-  if (from > maxAyah) from = maxAyah;
-  if (isNaN(to) || to < 1) to = 1;
-  if (to > maxAyah) to = maxAyah;
-
-  // Cross-validation: to must be >= from
-  if (changedField === 'from' && from > to) {
-    to = from;
-  } else if (changedField === 'to' && to < from) {
-    from = to;
-  }
-
-  startEl.value = from;
-  endEl.value = to;
-  updateAudioStatusText();
-}
-
-// Adjust repeat count via stepper buttons (- / +)
-function adjustAudioRepeat(delta) {
-  const input = document.getElementById('audioRepeatCount');
-  let v = parseInt(input.value) || 1;
-  v = Math.max(1, Math.min(99, v + delta));
-  input.value = v;
-  updateAudioStatusText();
-}
-
-// Update the status text under the form to reflect current selection
-function updateAudioStatusText() {
-  const statusEl = document.getElementById('audioStatus');
-  if (!statusEl) return;
-  // Don't override if currently playing (status shows playback state)
-  if (audioPlaying) return;
-  const sel = document.getElementById('audioSurahSel');
-  const surahName = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '—';
-  // Strip leading number prefix like "70. Al-Ma'arij" → "Al-Ma'arij"
-  const cleanName = surahName.replace(/^\d+\.\s*/, '');
-  const from = parseInt(document.getElementById('audioStartAyah').value) || 1;
-  const to = parseInt(document.getElementById('audioEndAyah').value) || from;
-  const repeat = parseInt(document.getElementById('audioRepeatCount').value) || 1;
-  statusEl.textContent = `Siap memutar: ${cleanName} ayat ${from} sampai ${to} dengan ${repeat}x pengulangan.`;
-}
-
-function toggleAudioPlayer(){if(audioPlaying)stopAudioPlayer();else startAudioPlayer();}
-function startAudioPlayer(){
-  syncAudioSurah(); // always sync surah from dropdown before playing
-  // Run validation to clamp ayah inputs to valid range BEFORE reading values
-  validateAudioAyahRange();
-  const start=parseInt(document.getElementById('audioStartAyah').value);
-  const end=parseInt(document.getElementById('audioEndAyah').value);
-  const meta = JUZ_SURAHS[audioCurrentSurah] || SURAHS[audioCurrentSurah];
-  const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-  // Final defense: refuse to play if range is somehow still invalid
-  if (!start || !end || start < 1 || end < 1 || start > maxAyah || end > maxAyah || end < start) {
-    showToast('❌ Range ayat tidak valid');
-    return;
-  }
-  const repeat=parseInt(document.getElementById('audioRepeatCount').value);
-  const pause=parseFloat(document.getElementById('audioPause').value)*1000;
-  audioPlaying=true;audioCurrentRepeat=0;audioCurrentAyah=start;
-  const btn=document.getElementById('audioPlayBtn');
-  btn.style.background='var(--err)';btn.style.boxShadow='0 4px 12px rgba(217,79,79,0.3)';
-  btn.setAttribute('aria-pressed', 'true');
-  btn.setAttribute('aria-label', 'Hentikan audio');
-  document.getElementById('audioPlayIcon').innerHTML='<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-  document.getElementById('audioPlayLabel').textContent='Stop';
-  playNextAudio(start,end,repeat,pause);
-}
-function playNextAudio(start,end,totalRepeats,pause){
-  if(!audioPlaying)return;
-  if(audioCurrentAyah>end){audioCurrentRepeat++;if(audioCurrentRepeat>=totalRepeats){stopAudioPlayer();document.getElementById('audioStatus').textContent='✅ Selesai';return;}audioCurrentAyah=start;}
-  const surah=SURAHS[audioCurrentSurah]||JUZ_SURAHS[audioCurrentSurah]||{name:'Surah'};
-  document.getElementById('audioStatus').textContent=`${surah.name} · Ayat ${audioCurrentAyah} · Pengulangan ke- ${audioCurrentRepeat+1}/${totalRepeats}`;
-  const audio=new Audio(getAudioUrl(audioCurrentSurah,audioCurrentAyah));
-  audioCurrentEl=audio;
-  audio.onended=()=>{if(!audioPlaying)return;audioCurrentAyah++;audioTimeoutId=setTimeout(()=>playNextAudio(start,end,totalRepeats,pause),pause);};
-  audio.onerror=()=>{if(!audioPlaying)return;audioCurrentAyah++;playNextAudio(start,end,totalRepeats,pause);};
-  audio.play().catch(()=>{});
-}
-function stopAudioPlayer(){
-  audioPlaying=false;
-  clearTimeout(audioTimeoutId);
-  if(audioCurrentEl){audioCurrentEl.pause();audioCurrentEl.src='';audioCurrentEl=null;}
-  const btn=document.getElementById('audioPlayBtn');
-  btn.style.background='';btn.style.boxShadow='';
-  btn.setAttribute('aria-pressed', 'false');
-  btn.setAttribute('aria-label', 'Putar audio pengulangan');
-  document.getElementById('audioPlayIcon').innerHTML='<polygon points="5 3 19 12 5 21 5 3"/>';
-  document.getElementById('audioPlayLabel').textContent='Putar Audio';
-  document.getElementById('audioStatus').textContent='Dihentikan';
-}
-
-// ════════════════════════════════════════════════════════════
-//  SAMBUNG AYAT — FULL LOGIC WITH AUDIO PLAYBACK
-// ════════════════════════════════════════════════════════════
-let sambungActive = false;
-let sambungWaitingForUser = false;
-let sambungSpoken = [];          // bacaan yang sudah tertangkap untuk soal ini, termasuk sebelum jeda napas
-let sambungResumeTimer = null;
-let sambungRec = null;
-let sambungRecRunning = false;
-let sambungBuffer = [];
-let sambungSilenceTimeout = null;
-let sambungCurrentAudio = null;
-let sambungPromptSurah = 68, sambungPromptAyahN = 1;
-let sambungTargetSurah = 68, sambungTargetAyahN = 2;
-let sambungScoreOk = 0, sambungScoreErr = 0;
-let sambungSurahRanges = [];
-let sambungCountdownTimer = null;
-let sambungCurrentSurah = 68;
-// Smart shuffle: queue untuk hindari pengulangan soal
-let sambungQuestionQueue = [];
-let sambungRecentHistory = []; // history soal yang sudah ditanya (max 1/3 pool)
-const SAMBUNG_HISTORY_RATIO = 0.4; // hindari 40% soal terakhir
-
-let sambungSelectedJuz = new Set();
-let sambungSelectedSurahs = new Set(); // tidak ada default — user pilih sendiri
-let sambungTabMode = 'surah'; // default Per Surah
-
 // Juz → surah range mapping
 const JUZ_MAP = {
   1:{surahs:[{s:1,from:1,to:7},{s:2,from:1,to:141}]},
@@ -2749,591 +2243,6 @@ const JUZ_MAP = {
   30:{surahs:[{s:78,from:1,to:40},{s:79,from:1,to:46},{s:80,from:1,to:42},{s:81,from:1,to:29},{s:82,from:1,to:19},{s:83,from:1,to:36},{s:84,from:1,to:25},{s:85,from:1,to:22},{s:86,from:1,to:17},{s:87,from:1,to:19},{s:88,from:1,to:26},{s:89,from:1,to:30},{s:90,from:1,to:20},{s:91,from:1,to:15},{s:92,from:1,to:21},{s:93,from:1,to:11},{s:94,from:1,to:8},{s:95,from:1,to:8},{s:96,from:1,to:19},{s:97,from:1,to:5},{s:98,from:1,to:8},{s:99,from:1,to:8},{s:100,from:1,to:11},{s:101,from:1,to:11},{s:102,from:1,to:8},{s:103,from:1,to:3},{s:104,from:1,to:9},{s:105,from:1,to:5},{s:106,from:1,to:4},{s:107,from:1,to:7},{s:108,from:1,to:3},{s:109,from:1,to:6},{s:110,from:1,to:3},{s:111,from:1,to:5},{s:112,from:1,to:4},{s:113,from:1,to:5},{s:114,from:1,to:6}]}
 };
 
-function sambungSwitchTab(tab) {
-  sambungTabMode = tab;
-  const juzPanel   = document.getElementById('sambung-juz-panel');
-  const surahPanel = document.getElementById('sambung-surah-panel');
-  const tabJuz     = document.getElementById('sambung-tab-juz');
-  const tabSurah   = document.getElementById('sambung-tab-surah');
-
-  if (tab === 'surah') {
-    surahPanel.style.display = 'block'; juzPanel.style.display = 'none';
-    tabSurah.style.background  = 'var(--accent)'; tabSurah.style.color = '#fff';
-    tabSurah.style.boxShadow   = '0 1px 4px rgba(0,0,0,0.08)';
-    tabJuz.style.background    = 'transparent'; tabJuz.style.color = 'var(--muted)';
-    tabJuz.style.boxShadow     = 'none';
-    tabSurah.setAttribute('aria-selected', 'true');
-    tabJuz.setAttribute('aria-selected', 'false');
-    renderSambungSurahChips();
-  } else {
-    juzPanel.style.display = 'block'; surahPanel.style.display = 'none';
-    tabJuz.style.background    = 'var(--accent)'; tabJuz.style.color = '#fff';
-    tabJuz.style.boxShadow     = '0 1px 4px rgba(0,0,0,0.08)';
-    tabSurah.style.background  = 'transparent'; tabSurah.style.color = 'var(--muted)';
-    tabSurah.style.boxShadow   = 'none';
-    tabJuz.setAttribute('aria-selected', 'true');
-    tabSurah.setAttribute('aria-selected', 'false');
-  }
-  updateSambungSummary();
-}
-
-// Map surahNum → {from, to} — user bisa override range ayat per surah
-const sambungSurahRangeOverrides = {};
-
-function renderSambungJuzChips() {
-  const container = document.getElementById('sambung-juz-chips');
-  if (!container) return;
-  container.innerHTML = '';
-  for (let j = 1; j <= 30; j++) {
-    const isSelected = sambungSelectedJuz.has(j);
-    const chip = document.createElement('div');
-    chip.className = 'sambung-chip' + (isSelected ? ' selected' : '');
-    chip.textContent = 'Juz ' + j;
-    // ARIA: toggle-able checkbox
-    chip.setAttribute('role', 'checkbox');
-    chip.setAttribute('aria-checked', isSelected ? 'true' : 'false');
-    chip.setAttribute('tabindex', '0');
-    chip.setAttribute('aria-label', 'Juz ' + j);
-    const toggle = () => {
-      if (sambungSelectedJuz.has(j)) { if (sambungSelectedJuz.size > 1) sambungSelectedJuz.delete(j); }
-      else sambungSelectedJuz.add(j);
-      renderSambungJuzChips();
-      updateSambungSummary();
-    };
-    chip.onclick = toggle;
-    chip.onkeydown = (ev) => {
-      if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); toggle(); }
-    };
-    container.appendChild(chip);
-  }
-}
-
-function renderSambungSurahChips() {
-  const container = document.getElementById('sambung-surah-chips');
-  if (!container) return;
-  const searchVal = (document.getElementById('sambung-surah-search')?.value || '').toLowerCase();
-  container.innerHTML = '';
-  const list = getAllSurahList();
-  list.filter(s => !searchVal || s.name.toLowerCase().includes(searchVal) || String(s.num).includes(searchVal))
-    .forEach(s => {
-      const isSelected = sambungSelectedSurahs.has(s.num);
-      const chip = document.createElement('div');
-      chip.className = 'sambung-chip' + (isSelected ? ' selected' : '');
-      chip.textContent = s.num + '. ' + s.name;
-      // ARIA: treat as a toggle-able checkbox
-      chip.setAttribute('role', 'checkbox');
-      chip.setAttribute('aria-checked', isSelected ? 'true' : 'false');
-      chip.setAttribute('tabindex', '0');
-      chip.setAttribute('aria-label', `${s.num}. ${s.name}`);
-      const toggle = () => {
-        if (sambungSelectedSurahs.has(s.num)) {
-          sambungSelectedSurahs.delete(s.num);
-          delete sambungSurahRangeOverrides[s.num];
-        } else {
-          sambungSelectedSurahs.add(s.num);
-          // Auto-fill default range (1 sampai max ayat)
-          const meta = JUZ_SURAHS[s.num] || SURAHS[s.num];
-          const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-          sambungSurahRangeOverrides[s.num] = { from: 1, to: maxAyah };
-        }
-        renderSambungSurahChips();
-        renderSambungAyatRanges();
-        updateSambungSummary();
-      };
-      chip.onclick = toggle;
-      // Keyboard support: Space or Enter toggles the chip
-      chip.onkeydown = (ev) => {
-        if (ev.key === ' ' || ev.key === 'Enter') {
-          ev.preventDefault();
-          toggle();
-        }
-      };
-      container.appendChild(chip);
-    });
-  renderSambungAyatRanges();
-}
-
-function renderSambungAyatRanges() {
-  const container = document.getElementById('sambung-ayat-ranges');
-  if (!container) return;
-  const selected = [...sambungSelectedSurahs].sort((a,b) => a-b);
-  if (selected.length === 0) { container.style.display = 'none'; return; }
-  container.style.display = 'flex';
-  container.innerHTML = '';
-
-  // Label header
-  const hdr = document.createElement('div');
-  hdr.style.cssText = 'font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);margin-bottom:2px';
-  hdr.textContent = 'Range Ayat';
-  container.appendChild(hdr);
-
-  selected.forEach(num => {
-    const meta = JUZ_SURAHS[num] || SURAHS[num];
-    const maxAyah = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-    const name = meta ? meta.name : 'Surah ' + num;
-
-    if (!sambungSurahRangeOverrides[num]) {
-      sambungSurahRangeOverrides[num] = { from: 1, to: maxAyah };
-    }
-    const ov = sambungSurahRangeOverrides[num];
-
-    const row = document.createElement('div');
-    row.className = 'sambung-range-row';
-
-    const nameEl = document.createElement('span');
-    nameEl.className = 'sambung-range-name';
-    nameEl.textContent = num + '. ' + name;
-
-    const fromInput = document.createElement('input');
-    fromInput.type = 'number'; fromInput.className = 'sambung-range-input';
-    fromInput.min = 1; fromInput.max = maxAyah; fromInput.value = ov.from;
-    fromInput.title = 'Dari ayat';
-    fromInput.oninput = () => {
-      let v = parseInt(fromInput.value) || 1;
-      v = Math.max(1, Math.min(v, maxAyah));
-      sambungSurahRangeOverrides[num].from = v;
-      if (sambungSurahRangeOverrides[num].to < v) {
-        sambungSurahRangeOverrides[num].to = v;
-        toInput.value = v;
-      }
-    };
-
-    const sep = document.createElement('span');
-    sep.className = 'sambung-range-sep'; sep.textContent = '–';
-
-    const toInput = document.createElement('input');
-    toInput.type = 'number'; toInput.className = 'sambung-range-input';
-    toInput.min = 1; toInput.max = maxAyah; toInput.value = ov.to;
-    toInput.title = 'Sampai ayat';
-    toInput.oninput = () => {
-      let v = parseInt(toInput.value) || maxAyah;
-      v = Math.max(1, Math.min(v, maxAyah));
-      sambungSurahRangeOverrides[num].to = v;
-      if (sambungSurahRangeOverrides[num].from > v) {
-        sambungSurahRangeOverrides[num].from = v;
-        fromInput.value = v;
-      }
-    };
-
-    const maxLbl = document.createElement('span');
-    maxLbl.style.cssText = 'font-size:11px;color:var(--muted2);font-family:var(--font-mono);flex-shrink:0';
-    maxLbl.textContent = '/' + maxAyah;
-
-    row.appendChild(nameEl);
-    row.appendChild(fromInput);
-    row.appendChild(sep);
-    row.appendChild(toInput);
-    row.appendChild(maxLbl);
-    container.appendChild(row);
-  });
-}
-
-function updateSambungSummary() {
-  const el = document.getElementById('sambung-selected-summary');
-  if (!el) return;
-  if (sambungTabMode === 'juz') {
-    const sorted = [...sambungSelectedJuz].sort((a,b) => a-b);
-    el.textContent = sorted.length ? `${sorted.length} juz dipilih: Juz ${sorted.join(', ')}` : 'Pilih minimal 1 juz';
-  } else {
-    const sorted = [...sambungSelectedSurahs].sort((a,b) => a-b);
-    el.textContent = sorted.length ? `${sorted.length} surah dipilih` : 'Pilih minimal 1 surah';
-  }
-}
-
-function initSambungPage() {
-  renderSambungJuzChips();
-  renderSambungSurahChips();
-  renderSambungAyatRanges();
-  // Aktifkan tab Per Surah sebagai default
-  sambungSwitchTab('surah');
-  updateSambungSummary();
-}
-
-async function startSambungMode() {
-  const btn = document.getElementById('sambung-start-btn');
-
-  // Build ranges berdasarkan tab mode
-  let surahsToLoad = [];
-  let ranges = [];
-
-  if (sambungTabMode === 'juz') {
-    if (sambungSelectedJuz.size === 0) { showToast('Pilih minimal 1 juz'); return; }
-    sambungSelectedJuz.forEach(j => {
-      const juzData = JUZ_MAP[j];
-      if (juzData) juzData.surahs.forEach(r => {
-        if (!surahsToLoad.includes(r.s)) surahsToLoad.push(r.s);
-        ranges.push({ surahNum: r.s, fromAyah: r.from, toAyah: r.to });
-      });
-    });
-  } else {
-    if (sambungSelectedSurahs.size === 0) { showToast('Pilih minimal 1 surah'); return; }
-    sambungSelectedSurahs.forEach(s => {
-      if (!surahsToLoad.includes(s)) surahsToLoad.push(s);
-      const meta = JUZ_SURAHS[s] || SURAHS[s];
-      const ayahCount = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 1;
-      const ov = sambungSurahRangeOverrides[s];
-      ranges.push({ surahNum: s, fromAyah: ov ? ov.from : 1, toAyah: ov ? ov.to : ayahCount });
-    });
-  }
-
-  btn.disabled = true;
-  btn.textContent = '⏳ Memuat...';
-
-  // Load semua surah yang dibutuhkan
-  for (const s of surahsToLoad) {
-    await loadDynamicSurah(s);
-  }
-
-  // Verify ranges — gunakan data yang ada di SURAHS
-  const validRanges = [];
-  for (const r of ranges) {
-    const data = SURAHS[r.surahNum];
-    if (!data || !data.ayahs || data.ayahs.length < 2) continue;
-    const actualFrom = data.ayahs[0].n;
-    const actualTo = data.ayahs[data.ayahs.length - 1].n;
-    validRanges.push({
-      surahNum: r.surahNum,
-      fromAyah: Math.max(r.fromAyah, actualFrom),
-      toAyah: Math.min(r.toAyah, actualTo)
-    });
-  }
-
-  if (validRanges.length === 0) {
-    setDotSambung('warn', '❌ Gagal memuat surah');
-    btn.disabled = false;
-    btn.textContent = 'Mulai Sambung Ayat';
-    btn.style.display = 'flex';
-    document.getElementById('sambung-surah-row').style.display = 'block';
-    document.getElementById('sambung-prompt-card').style.display = 'none';
-    document.getElementById('sambung-controls').style.display = 'none';
-    return;
-  }
-
-  document.getElementById('sambung-prompt-card').style.display = 'block';
-  document.getElementById('sambung-controls').style.display = 'block';
-  document.getElementById('sambung-score-chips').style.display = 'flex';
-  btn.style.display = 'none';
-  document.getElementById('sambung-surah-row').style.display = 'none';
-
-  sambungSurahRanges = validRanges;
-  sambungActive = true;
-  sambungScoreOk = 0;
-  sambungScoreErr = 0;
-  // Reset shuffle queue untuk sesi baru
-  sambungQuestionQueue = [];
-  sambungRecentHistory = [];
-  document.getElementById('sambung-score-ok').textContent = '0';
-  document.getElementById('sambung-score-err').textContent = '0';
-
-  nextSambung();
-}
-
-async function nextSambung() {
-  cancelSambungCountdown();
-  stopSambungRec();
-  sambungWaitingForUser = false;
-
-  const resultEl = document.getElementById('sambung-result-ar');
-  if (resultEl) { resultEl.style.display = 'none'; resultEl.textContent = '—'; resultEl.className = 'sambung-result-ar'; }
-  const nextBtn = document.getElementById('sambung-next-btn');
-  if (nextBtn) nextBtn.style.display = 'none';
-  const hintBox = document.getElementById('sambung-hint-box');
-  if (hintBox) hintBox.style.display = 'none';
-
-  // Reset captured text box setiap soal baru
-  const capRow = document.getElementById('sambung-captured-row');
-  const capAr  = document.getElementById('sambung-captured-ar');
-  if (capRow) capRow.style.display = 'block';
-  if (capAr)  { capAr.textContent = '—'; capAr.style.color = 'var(--muted2)'; }
-  // KUNCI: reset buffer setiap soal baru
-  sambungBuffer = [];
-  sambungSpoken = [];
-  clearTimeout(sambungSilenceTimeout);
-  sambungSilenceTimeout = null;
-
-  setDotSambung('', 'Memilih ayat...');
-
-  // Build full pool
-  let pool = [];
-  sambungSurahRanges.forEach(r => {
-    const data = SURAHS[r.surahNum];
-    if (!data) return;
-    data.ayahs.forEach((a, idx) => {
-      if (a.n >= r.fromAyah && a.n < r.toAyah && idx + 1 < data.ayahs.length) {
-        pool.push({ surahNum: r.surahNum, ayahN: a.n });
-      }
-    });
-  });
-
-  if (pool.length === 0) {
-    setDotSambung('warn', '⚠️ Tidak ada ayat tersedia');
-    return;
-  }
-
-  // --- Smart shuffle: isi ulang queue jika kosong ---
-  function makeShuffle(arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-  }
-
-  // Trim history max SAMBUNG_HISTORY_RATIO * pool
-  const maxHistory = Math.max(1, Math.floor(pool.length * SAMBUNG_HISTORY_RATIO));
-
-  // Cari kandidat: pool minus recent history
-  function getKey(item) { return `${item.surahNum}_${item.ayahN}`; }
-  const historySet = new Set(sambungRecentHistory);
-  let candidates = pool.filter(p => !historySet.has(getKey(p)));
-
-  // Jika semua sudah pernah ditanya (pool sangat kecil), reset history
-  if (candidates.length === 0) {
-    sambungRecentHistory = [];
-    candidates = pool.slice();
-  }
-
-  // Jika queue habis, isi ulang dari candidates
-  if (sambungQuestionQueue.length === 0) {
-    sambungQuestionQueue = makeShuffle(candidates);
-  }
-
-  // Ambil soal dari depan queue
-  let pick = sambungQuestionQueue.shift();
-
-  // Jika soal ini ada di recent history (edge case pool kecil), coba ambil yang lain dari queue
-  if (historySet.has(getKey(pick)) && sambungQuestionQueue.length > 0) {
-    const alt = sambungQuestionQueue.find(p => !historySet.has(getKey(p)));
-    if (alt) {
-      sambungQuestionQueue = sambungQuestionQueue.filter(p => p !== alt);
-      sambungQuestionQueue.unshift(pick); // kembalikan yang diambil
-      pick = alt;
-    }
-  }
-
-  // Catat di history, trim jika perlu
-  sambungRecentHistory.push(getKey(pick));
-  if (sambungRecentHistory.length > maxHistory) sambungRecentHistory.shift();
-
-  sambungPromptSurah = pick.surahNum;
-  sambungPromptAyahN = pick.ayahN;
-  sambungTargetSurah = pick.surahNum;
-
-  const data = SURAHS[sambungPromptSurah];
-  const promptIdx = data.ayahs.findIndex(a => a.n === sambungPromptAyahN);
-  const targetAyahObj = data.ayahs[promptIdx + 1];
-  if (!targetAyahObj) { setTimeout(nextSambung, 100); return; }
-  sambungTargetAyahN = targetAyahObj.n;
-
-  document.getElementById('sambung-prompt-ar').textContent = data.ayahs[promptIdx].words.join(' ');
-  document.getElementById('sambung-surah-info').textContent = `${data.name} • Ayat ${sambungPromptAyahN}`;
-
-  setDotSambung('', '🔊 Sistem sedang membaca...');
-  document.getElementById('sambungMicBtn').disabled = true;
-
-  playSambungAudio(sambungPromptSurah, sambungPromptAyahN, () => {
-    if (!sambungActive) return;
-    document.getElementById('sambungMicBtn').disabled = false;
-    sambungWaitingForUser = true;
-    // Tidak auto on mic — user klik sendiri tombol mic
-    setDotSambung('rec', '🎙 Tap mic untuk menjawab!');
-  });
-}
-
-function playSambungAudio(surahNum, ayahNum, onDone) {
-  if (sambungCurrentAudio) { sambungCurrentAudio.pause(); sambungCurrentAudio = null; }
-  const audio = new Audio(getAudioUrl(surahNum, ayahNum));
-  sambungCurrentAudio = audio;
-  audio.onended = () => { sambungCurrentAudio = null; if (onDone) onDone(); };
-  audio.onerror = () => {
-    sambungCurrentAudio = null;
-    setDotSambung('warn', '⚠️ Audio gagal — langsung jawab');
-    if (onDone) onDone();
-  };
-  audio.play().catch(() => { if (onDone) onDone(); });
-}
-
-function replaySambungAudio() {
-  if (!sambungActive) return;
-  cancelSambungCountdown();
-  stopSambungRec();
-  sambungWaitingForUser = false;
-  sambungSpoken = [];
-  setDotSambung('', '🔊 Memutar ulang...');
-  document.getElementById('sambungMicBtn').disabled = true;
-  playSambungAudio(sambungPromptSurah, sambungPromptAyahN, () => {
-    if (!sambungActive) return;
-    sambungWaitingForUser = true;
-    document.getElementById('sambungMicBtn').disabled = false;
-    // Tidak auto on mic — user klik sendiri
-    setDotSambung('rec', '🎙 Tap mic untuk menjawab!');
-  });
-}
-
-function toggleSambungRec() {
-  if (!sambungWaitingForUser) {
-    showToast('Tunggu sistem selesai membaca dulu');
-    return;
-  }
-  if (sambungRecRunning) {
-    // User klik stop — langsung proses
-    stopSambungRec();
-    processSambungBuffer(true);
-  } else {
-    // User klik start — mulai mic
-    startSambungRec();
-    setDotSambung('rec', '🎙 Mendengarkan — baca ayat selanjutnya!');
-  }
-}
-
-function startSambungRec() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { setDotSambung('warn', '❌ Gunakan Chrome'); return; }
-  if (sambungRecRunning) return; // Jangan double-start
-
-  // Reset buffer & processed index setiap sesi baru
-  sambungBuffer = [];
-
-  if (sambungRec) { try { sambungRec.abort(); } catch(e) {} sambungRec = null; }
-
-  const r = sambungRec = new SR();
-  sambungRec.lang = 'ar-SA';
-  // NON-continuous di mobile: hindari duplikasi hasil dari Chrome mobile
-  sambungRec.continuous = false;
-  sambungRec.interimResults = true;
-  sambungRec.maxAlternatives = 3;
-
-  let sessionHasFinal = false; // track apakah sesi ini sudah dapat final
-  let lastInterim = '', failed = false;
-
-  sambungRec.onresult = (e) => {
-    if (!sambungWaitingForUser || sambungRec !== r) return;
-    let finalText = '', interimText = '';
-    for (let i = 0; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalText += pickSambungAlternative(e.results[i]) + ' ';
-      else interimText += e.results[i][0].transcript;
-    }
-
-    const capRow = document.getElementById('sambung-captured-row');
-    const capAr  = document.getElementById('sambung-captured-ar');
-
-    if (interimText && !sessionHasFinal) {
-      lastInterim = interimText;
-      // Tampilkan interim di captured box (warna oranye)
-      if (capRow && capAr) {
-        capRow.style.display = 'block';
-        capAr.textContent = interimText + ' ⏳';
-        capAr.style.color = 'var(--muted2)';
-      }
-    }
-
-    if (finalText.trim() && !sessionHasFinal) {
-      sessionHasFinal = true;
-      sambungBuffer.push(finalText.trim());
-      // Tampilkan final di captured box (warna hijau)
-      if (capRow && capAr) {
-        capRow.style.display = 'block';
-        capAr.textContent = finalText.trim();
-        capAr.style.color = 'var(--muted)';
-      }
-      clearTimeout(sambungSilenceTimeout);
-      // Jeda 20ms sebelum proses feedback
-      sambungSilenceTimeout = setTimeout(() => processSambungBuffer(false), 20);
-    }
-  };
-
-  sambungRec.onend = () => {
-    if (sambungRec !== r) return; // sudah dihentikan atau diganti
-    sambungRecRunning = false;
-    const _mic=document.getElementById('sambungMicBtn');_mic.classList.remove('live');_mic.setAttribute('aria-pressed','false');_mic.setAttribute('aria-label','Mulai rekam jawaban');
-    // Hanya restart jika masih menunggu final (belum dapat hasil sama sekali)
-    // Tapi TIDAK restart setelah dapat final — user harus klik manual untuk soal berikutnya
-    if (sambungActive && sambungWaitingForUser && !sessionHasFinal && !sambungSilenceTimeout && !failed) {
-      // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
-      if (lastInterim.trim()) { sambungBuffer.push(lastInterim.trim()); processSambungBuffer(false); return; }
-      // Sudah baca sebagian lalu diam: nilai yang sudah dibaca
-      if (sambungSpoken.length) { processSambungBuffer(true); return; }
-      // Tidak auto restart — beri status agar user tahu perlu tap lagi
-      setDotSambung('rec', '🎙 Tap mic untuk mencoba lagi');
-    }
-  };
-
-  sambungRec.onerror = (e) => {
-    if (sambungRec !== r) return;
-    failed = e.error !== 'no-speech' && e.error !== 'aborted';
-    sambungRecRunning = false;
-    const _mic=document.getElementById('sambungMicBtn');_mic.classList.remove('live');_mic.setAttribute('aria-pressed','false');_mic.setAttribute('aria-label','Mulai rekam jawaban');
-    if (e.error === 'not-allowed') { showToast('❌ Izinkan mikrofon'); stopSambungMode(); }
-    else if (e.error === 'no-speech') {
-      setDotSambung('rec', '🎙 Tidak terdengar — tap mic untuk coba lagi');
-    } else if (e.error === 'aborted') {
-      // Normal abort, tidak perlu pesan
-    } else {
-      setDotSambung('warn', '❌ ' + (speechErrorText(e.error) || `Suara tidak bisa ditangkap (${e.error}). Tap mic untuk coba lagi`));
-    }
-  };
-
-  try {
-    sambungRec.start();
-    sambungRecRunning = true;
-    const micBtn = document.getElementById('sambungMicBtn');
-    micBtn.classList.add('live');
-    micBtn.setAttribute('aria-pressed', 'true');
-    micBtn.setAttribute('aria-label', 'Hentikan rekam jawaban');
-  } catch(e) { setDotSambung('warn', '❌ Gagal mulai mic'); }
-}
-
-function stopSambungRec() {
-  if (sambungRec) { try { sambungRec.abort(); } catch(e) {} sambungRec = null; }
-  sambungRecRunning = false;
-  clearTimeout(sambungResumeTimer);
-  clearTimeout(sambungSilenceTimeout);
-  sambungSilenceTimeout = null;
-  const micBtn = document.getElementById('sambungMicBtn');
-  micBtn.classList.remove('live');
-  micBtn.setAttribute('aria-pressed', 'false');
-  micBtn.setAttribute('aria-label', 'Mulai rekam jawaban');
-}
-
-// finished = user sudah selesai membaca (tap mic atau diam), bukan sekadar jeda napas
-function processSambungBuffer(finished) {
-  clearTimeout(sambungSilenceTimeout);
-  sambungSilenceTimeout = null;
-  if (!sambungWaitingForUser) return; // guard double-call
-  stopSambungRec();
-  sambungWaitingForUser = false;
-  if (!sambungActive) return;
-
-  sambungSpoken.push(...spokenTokens(sambungBuffer.join(' ').split(/\s+/)));
-  sambungBuffer = [];
-
-  if (!sambungSpoken.length) {
-    setDotSambung('warn', '⚠️ Tidak ada bacaan terdeteksi');
-    // Tidak auto restart — user tap mic sendiri
-    sambungWaitingForUser = true;
-    setDotSambung('rec', '🎙 Tap mic untuk coba lagi');
-    return;
-  }
-
-  const surah = SURAHS[sambungTargetSurah];
-  const targetIdx = surah ? surah.ayahs.findIndex(a => a.n === sambungTargetAyahN) : -1;
-  if (targetIdx < 0) return;
-
-  const result = judgeSambung(sambungRefWords(surah), targetIdx, sambungSpoken, finished);
-  if (result.outcome === 'lanjut') {
-    sambungWaitingForUser = true;
-    const msg = result.read ? `Bagus, lanjutkan (${result.read}/${result.total} kata)` : 'Itu ayat soalnya. Baca lanjutannya';
-    setDotSambung('rec', '🎙 ' + msg);
-    sambungResumeTimer = setTimeout(() => {
-      if (sambungActive && sambungWaitingForUser && !sambungRecRunning) startSambungRec();
-    }, _SR_RESTART_DELAY);
-    return;
-  }
-  sambungSpoken = [];
-  showSambungResult(result, surah.ayahs[targetIdx].words);
-}
-
 const sambungRefCache = new Map();
 function sambungRefWords(surah) {
   let words = sambungRefCache.get(surah);
@@ -3344,22 +2253,7 @@ function sambungRefWords(surah) {
   }
   return words;
 }
-function pickSambungAlternative(res) {
-  const alts = [];
-  for (let a = 0; a < res.length; a++) if (res[a].transcript.trim()) alts.push(res[a].transcript.trim());
-  const surah = SURAHS[sambungTargetSurah];
-  const targetIdx = surah ? surah.ayahs.findIndex(a => a.n === sambungTargetAyahN) : -1;
-  if (alts.length < 2 || targetIdx < 0) return alts[0] || '';
-  const words = sambungRefWords(surah);
-  let best = alts[0], bestScore = -Infinity;
-  for (const alt of alts) {
-    const { score } = judgeSambung(words, targetIdx, sambungSpoken.concat(spokenTokens(alt.split(/\s+/))), false);
-    if (score > bestScore + 0.01) { bestScore = score; best = alt; }
-  }
-  return best;
-}
-
-// Nilai jawaban: 'benar' | 'hampir' (ayatnya benar, ada kata yang salah/terlewat)
+// Nilai jawaban: 'benar' | 'hampir' (ayatnya selesai, tapi 1 kata salah/terlewat; ayat panjang 1 per 10 kata)
 // | 'belum' | 'lanjut' (benar sejauh ini, tapi ayatnya belum selesai)
 function judgeSambung(words, targetIdx, tokens, finished) {
   const first = words.findIndex(w => w.ayahIndex === targetIdx);
@@ -3386,335 +2280,12 @@ function judgeSambung(words, targetIdx, tokens, finished) {
     return { ...base, outcome: !finished && repeatedPrompt ? 'lanjut' : 'belum' };
   }
   if (ok < read / 2) return { ...base, outcome: 'belum' };
-  if (read < total && !finished && !wrong) return { ...base, outcome: 'lanjut' };
+  const missed = wrong + count('missing'), allowed = Math.max(1, Math.floor(total / 10));
+  if (read < total && !finished && wrong <= allowed) return { ...base, outcome: 'lanjut' };
   if (!wrong && read === total && unsure <= Math.max(1, total * 0.25)) return { ...base, outcome: 'benar' };
-  return { ...base, outcome: !wrong || ok >= total / 2 ? 'hampir' : 'belum' };
+  return { ...base, outcome: missed <= allowed && ok + unsure > total / 2 ? 'hampir' : 'belum' };
 }
 // AKHIR PENILAIAN SAMBUNG
-
-function showSambungResult(result, refWords) {
-  const resultEl = document.getElementById('sambung-result-ar');
-  const nextBtn = document.getElementById('sambung-next-btn');
-  const flagged = result.marks.filter(m => m !== 'ok').length;
-  if (resultEl) {
-    resultEl.style.display = 'block';
-    resultEl.className = 'sambung-result-ar ' + ({ benar: 'correct', hampir: 'near' }[result.outcome] || 'wrong');
-    resultEl.textContent = result.outcome === 'belum' ? 'Jawaban: ' + refWords.join(' ') : '';
-    if (result.outcome !== 'belum') refWords.forEach((word, i) => {
-      const span = document.createElement('span');
-      span.className = 'sambung-word ' + result.marks[i];
-      span.textContent = word;
-      resultEl.append(span, ' ');
-    });
-  }
-
-  if (result.outcome === 'benar') {
-    sambungScoreOk++;
-    document.getElementById('sambung-score-ok').textContent = sambungScoreOk;
-    setDotSambung('ok', flagged ? '✅ Masyaa Allah! Kata kuning kurang jelas, cek lagi ya' : '✅ Masyaa Allah!');
-    playCorrectSound();
-    if (nextBtn) nextBtn.style.display = 'flex';
-    return;
-  }
-
-  playWrongSound();
-  let retryText;
-  if (result.outcome === 'hampir') {
-    // Ayatnya sudah benar: tidak dihitung salah, boleh diulang atau lanjut
-    retryText = result.read < result.total && !result.marks.includes('wrong')
-      ? `Hampir! Baru ${result.read} dari ${result.total} kata. Tap mic untuk mengulang`
-      : `Hampir! Cek ${flagged} kata yang ditandai, lalu tap mic untuk mengulang`;
-    if (nextBtn) nextBtn.style.display = 'flex';
-  } else {
-    sambungScoreErr++;
-    document.getElementById('sambung-score-err').textContent = sambungScoreErr;
-    retryText = '❌ Kurang tepat. Tap mic untuk coba lagi';
-  }
-  setDotSambung('warn', retryText);
-  sambungWaitingForUser = true;
-}
-
-function startSambungCountdown(seconds) {
-  clearTimeout(sambungCountdownTimer);
-  const nextBtn = document.getElementById('sambung-next-btn');
-  if (nextBtn) nextBtn.style.display = 'flex';
-  setDotSambung('ok', `✅ Lanjut dalam ${seconds}...`);
-  let remaining = seconds;
-  function tick() {
-    remaining--;
-    if (remaining <= 0) { nextSambung(); }
-    else { setDotSambung('ok', `✅ Lanjut dalam ${remaining}...`); sambungCountdownTimer = setTimeout(tick, 1000); }
-  }
-  sambungCountdownTimer = setTimeout(tick, 1000);
-}
-
-function cancelSambungCountdown() { clearTimeout(sambungCountdownTimer); }
-
-function stopSambungMode() {
-  sambungActive = false; sambungWaitingForUser = false;
-  stopSambungRec();
-  if (sambungCurrentAudio) { sambungCurrentAudio.pause(); sambungCurrentAudio = null; }
-  const g = id => document.getElementById(id);
-  if (g('sambung-prompt-card')) g('sambung-prompt-card').style.display = 'none';
-  if (g('sambung-controls')) g('sambung-controls').style.display = 'none';
-  if (g('sambung-score-chips')) g('sambung-score-chips').style.display = 'none';
-  if (g('sambung-start-btn')) { g('sambung-start-btn').style.display = 'flex'; g('sambung-start-btn').disabled = false; g('sambung-start-btn').textContent = 'Mulai Sambung Ayat'; }
-  if (g('sambung-surah-row')) g('sambung-surah-row').style.display = 'block';
-  if (g('sambung-result-ar')) { g('sambung-result-ar').style.display = 'none'; g('sambung-result-ar').textContent = '—'; g('sambung-result-ar').className = 'sambung-result-ar'; }
-  if (g('sambung-next-btn')) g('sambung-next-btn').style.display = 'none';
-  if (g('sambung-hint-box')) g('sambung-hint-box').style.display = 'none';
-  // Reset captured box
-  if (g('sambung-captured-row')) g('sambung-captured-row').style.display = 'none';
-  if (g('sambung-captured-ar')) { g('sambung-captured-ar').textContent = '—'; g('sambung-captured-ar').style.color = 'var(--muted2)'; }
-  setDotSambung('', 'Selesai');
-}
-function stopSambung() { stopSambungMode(); }
-function stopSambungNew() { stopSambungMode(); }
-function nextSambungNew() { nextSambung(); }
-function skipSambung() { if (sambungActive) nextSambung(); }
-
-function showSambungHint() {
-  if (!sambungActive) return;
-  const data = SURAHS[sambungTargetSurah];
-  const targetAyah = data?.ayahs.find(a => a.n === sambungTargetAyahN);
-  if (!targetAyah || !targetAyah.words.length) return;
-  const hintWords = targetAyah.words.slice(0, 2).join(' ');
-  const box = document.getElementById('sambung-hint-box');
-  const txt = document.getElementById('sambung-hint-text');
-  if (txt) txt.textContent = hintWords + '...';
-  if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
-}
-
-function setDotSambung(state, text) {
-  const dot = document.getElementById('sambung-dot');
-  const txt = document.getElementById('sambung-status-text');
-  if (!dot || !txt) return;
-  dot.className = 'status-dot' + (state === 'rec' ? ' rec' : state === 'ok' ? ' ok' : '');
-  txt.textContent = text;
-}
-
-
-// ════════════════════════════════════════════════════════════
-//  MODE BACA / UJI
-// ════════════════════════════════════════════════════════════
-let murojaahMode = 'uji'; // 'baca' or 'uji'
-
-function setMurojaahMode(mode) {
-  murojaahMode = mode;
-  const mushaf = document.getElementById('mushafBody');
-  const bacaBtn = document.getElementById('mode-baca-btn');
-  const ujiBtn = document.getElementById('mode-uji-btn');
-  const controls = document.getElementById('hafalan-controls');
-  const ctxText = document.getElementById('mode-context-text');
-
-  if (mode === 'uji') {
-    mushaf.classList.add('mode-uji');
-    ujiBtn.classList.add('active');
-    bacaBtn.classList.remove('active');
-    controls.style.display = '';
-    if (ctxText) ctxText.textContent = 'Yuk ulang hafalan kamu dengan klik tombol mic di bawah.';
-    if (currentPage === 'hafalan') showToast('Mode Murojaah — tap kata untuk mengintip');
-    // NOTE: Do NOT trackDailyActivity here — switching to Mode Murojaah is not user activity.
-    // Activity is tracked in startSession() when user actually presses mic to start reciting.
-  } else {
-    mushaf.classList.remove('mode-uji');
-    bacaBtn.classList.add('active');
-    ujiBtn.classList.remove('active');
-    controls.style.display = 'none';
-    if (ctxText) ctxText.textContent = 'Saat ini kamu dalam mode baca Al-Quran. Pindah ke Mode Murojaah untuk cek hafalanmu.';
-    if (sessionActive) stopSession();
-    mushaf.querySelectorAll('.w.revealed, .w.revealing').forEach(w => {
-      w.classList.remove('revealed', 'revealing');
-    });
-  }
-}
-
-// Touch/click to reveal words in Mode Uji
-document.addEventListener('click', (e) => {
-  if (murojaahMode !== 'uji') return;
-  const w = e.target.closest('.w');
-  if (!w) return;
-  const mushaf = document.getElementById('mushafBody');
-  if (!mushaf.classList.contains('mode-uji')) return;
-
-  // Only reveal idle/cursor words
-  if (w.classList.contains('idle') || w.classList.contains('cursor')) {
-    w.classList.add('revealing');
-    w.classList.add('revealed');
-    // Auto-hide after 2 seconds
-    setTimeout(() => {
-      if (murojaahMode === 'uji') {
-        w.classList.remove('revealed', 'revealing');
-      }
-    }, 2500);
-  }
-});
-
-// Reveal whole ayah on ayah-number click
-document.addEventListener('click', (e) => {
-  if (murojaahMode !== 'uji') return;
-  const ayahNum = e.target.closest('.ayah-number');
-  if (!ayahNum) return;
-  const row = ayahNum.closest('.ayah-row');
-  if (!row) return;
-  const words = row.querySelectorAll('.w');
-  words.forEach(w => {
-    if (w.classList.contains('idle') || w.classList.contains('cursor')) {
-      w.classList.add('revealing', 'revealed');
-    }
-  });
-  // Auto-hide after 4 seconds
-  setTimeout(() => {
-    if (murojaahMode === 'uji') {
-      words.forEach(w => w.classList.remove('revealed', 'revealing'));
-    }
-  }, 4000);
-});
-
-// ════════════════════════════════════════════════════════════
-//  SETORAN FROM MUROJAAH
-// ════════════════════════════════════════════════════════════
-let miniRecorder = null;
-let miniAudioChunks = [];
-let miniRecordingInterval = null;
-let miniRecordingSeconds = 0;
-let miniAudioBlob = null;
-let miniIsRecording = false;
-let setoranModeActive = false;
-
-function toggleSetoranMode() {
-  const cb = document.getElementById('setoran-toggle-cb');
-  setoranModeActive = cb.checked;
-  const recArea = document.getElementById('setoran-rec-area');
-  recArea.style.display = setoranModeActive ? 'block' : 'none';
-}
-
-async function toggleMiniRecording() {
-  if (miniIsRecording) {
-    stopMiniRecording();
-  } else {
-    await startMiniRecording();
-  }
-}
-
-async function startMiniRecording() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    miniAudioChunks = [];
-    miniRecorder = new MediaRecorder(stream);
-    miniRecorder.ondataavailable = e => { if (e.data.size > 0) miniAudioChunks.push(e.data); };
-    miniRecorder.onstop = () => {
-      miniAudioBlob = new Blob(miniAudioChunks, { type: 'audio/webm' });
-      onMiniRecordingDone();
-      stream.getTracks().forEach(t => t.stop());
-    };
-    miniRecorder.start();
-    miniIsRecording = true;
-    miniRecordingSeconds = 0;
-
-    const btn = document.getElementById('rec-mini-btn');
-    btn.classList.add('recording');
-    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-    document.getElementById('rec-mini-label').textContent = 'Merekam...';
-    document.getElementById('rec-mini-timer').style.display = 'block';
-
-    miniRecordingInterval = setInterval(() => {
-      miniRecordingSeconds++;
-      const m = Math.floor(miniRecordingSeconds / 60), s = miniRecordingSeconds % 60;
-      document.getElementById('rec-mini-timer').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    }, 1000);
-  } catch (e) {
-    showToast('❌ Izinkan akses mikrofon');
-  }
-}
-
-function stopMiniRecording() {
-  if (miniRecorder && miniRecorder.state !== 'inactive') miniRecorder.stop();
-  clearInterval(miniRecordingInterval);
-  miniIsRecording = false;
-  const btn = document.getElementById('rec-mini-btn');
-  btn.classList.remove('recording');
-  btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>';
-}
-
-function onMiniRecordingDone() {
-  const btn = document.getElementById('rec-mini-btn');
-  btn.classList.add('done');
-  document.getElementById('rec-mini-label').textContent = `Rekaman selesai · ${miniRecordingSeconds}s`;
-  document.getElementById('btn-simpan-mini').classList.add('show');
-}
-
-async function simpanSetoranFromMurojaah() {
-  if (!miniAudioBlob) { showToast('❌ Rekam audio dulu'); return; }
-  const surahSel = document.getElementById('hafalanSurahSel');
-  const surahNum = parseInt(surahSel.value);
-  const surahName = surahSel.options[surahSel.selectedIndex].text;
-  const startAyat = parseInt(document.getElementById('hafalanAyatSel').value) || 1;
-  const surah = SURAHS[surahNum];
-  const endAyat = surah ? surah.ayahs[surah.ayahs.length - 1].n : startAyat;
-  const today = localDateStr();
-
-  const btn = document.getElementById('btn-simpan-mini');
-  const btnHtml = btn.innerHTML;
-  btn.textContent = 'Menyimpan...';
-  btn.disabled = true;
-
-  if (sbClient && currentUser) {
-    try {
-      await saveSetoranToCloud({
-        surah_num: surahNum,
-        surah_name: surahName,
-        ayat_dari: startAyat,
-        ayat_ke: endAyat,
-        duration: miniRecordingSeconds,
-        date: today
-      }, miniAudioBlob);
-      showToast('✅ Setoran berhasil disimpan!');
-      resetMiniRecording();
-      refreshBeranda();
-    } catch (e) {
-      console.error('simpanSetoranFromMurojaah:', e);
-      showToast('❌ Gagal menyimpan. Rekaman masih ada, coba lagi');
-    }
-  } else {
-    // Local save
-    const localData = JSON.parse(localStorage.getItem('murajaah_setoran') || '[]');
-    localData.unshift({
-      id: Date.now(),
-      surah_num: surahNum,
-      surah_name: surahName,
-      ayat_dari: startAyat,
-      ayat_ke: endAyat,
-      duration: miniRecordingSeconds,
-      date: today,
-      created_at: new Date().toISOString()
-    });
-    localStorage.setItem('murajaah_setoran', JSON.stringify(localData));
-    showToast('✅ Setoran disimpan (lokal)');
-    resetMiniRecording();
-    refreshBeranda();
-  }
-
-  btn.innerHTML = btnHtml;
-  btn.disabled = false;
-}
-
-function resetMiniRecording() {
-  miniAudioBlob = null;
-  miniIsRecording = false;
-  miniRecordingSeconds = 0;
-  const btn = document.getElementById('rec-mini-btn');
-  if (btn) {
-    btn.classList.remove('recording', 'done');
-    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>';
-  }
-  const lbl = document.getElementById('rec-mini-label');
-  if (lbl) lbl.textContent = 'Tap untuk rekam';
-  const timer = document.getElementById('rec-mini-timer');
-  if (timer) { timer.style.display = 'none'; timer.textContent = '00:00'; }
-  const simpanBtn = document.getElementById('btn-simpan-mini');
-  if (simpanBtn) { simpanBtn.classList.remove('show'); simpanBtn.textContent = 'Simpan'; }
-}
 
 // ════════════════════════════════════════════════════════════
 //  HAFALAN SAYA — Tracking per-ayat with recording proof
@@ -3773,7 +2344,7 @@ function syncHafalankuToCloud() {
         const cloud = await loadHafalankuFromCloud();
         if (!cloud.ok) throw new Error('Data cloud belum bisa dimuat');
         renderHafalankuList();
-        renderHafalankuBeranda();
+        renderHomeHero();
       }
       if (currentUser?.id !== userId) return;
       const dirtyMark = localStorage.getItem('murajaah_hafalanku_dirty');
@@ -3813,8 +2384,10 @@ function mergeHafalanku(cloudData, localData) {
     if (!cloud) { merged.set(local.surahNum, local); return; }
     const recs = new Map((cloud.recordings || []).map(r => [recKey(r), r]));
     (local.recordings || []).forEach(r => recs.set(recKey(r), r));
+    // Catatan ulangan (kapan dan ayat mana yang keliru) ikut perangkat yang terakhir dipakai mengulang
+    const reviewed = (cloud.lastReviewed || '') > (local.lastReviewed || '') ? cloud : local;
     merged.set(local.surahNum, {
-      ...cloud, ...local,
+      ...cloud, ...local, lastReviewed: reviewed.lastReviewed, weak: reviewed.weak,
       recordings: [...recs.values()],
       checkedAyahs: [...new Set([...(cloud.checkedAyahs || []), ...(local.checkedAyahs || [])])].sort((a, b) => a - b)
     });
@@ -3927,7 +2500,7 @@ function doAddHafalanSurah(surahNum) {
   });
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
   showToast('✅ Surah ditambahkan!');
 }
 
@@ -3960,33 +2533,9 @@ async function removeHafalanSurah(surahNum) {
   data = data.filter(d => d.surahNum !== surahNum);
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
   const audioDeleted = await deleteAudioFiles(removed.flatMap(d => (d.recordings || []).map(r => r.audioUrl)));
   showToast(audioDeleted ? 'Surah dihapus' : '⚠️ Surah dihapus, tapi file rekamannya belum terhapus');
-}
-
-function toggleHafalankuExpand(surahNum) {
-  const grid = document.getElementById('hk-grid-' + surahNum);
-  if (grid) grid.classList.toggle('open');
-}
-
-function toggleAyatScroll(gridId) {
-  const wrap = document.getElementById(gridId);
-  const btn = document.getElementById(gridId + '-btn');
-  const label = document.getElementById(gridId + '-label');
-  if (!wrap) return;
-  const isCollapsed = wrap.classList.contains('collapsed');
-  if (isCollapsed) {
-    wrap.classList.remove('collapsed');
-    wrap.classList.add('expanded');
-    btn.classList.add('expanded');
-    if (label) label.textContent = 'Sembunyikan';
-  } else {
-    wrap.classList.remove('expanded');
-    wrap.classList.add('collapsed');
-    btn.classList.remove('expanded');
-    if (label) label.textContent = 'Tampilkan semua ayat';
-  }
 }
 
 // ── Recording modal state ──
@@ -4020,7 +2569,7 @@ function openHkRecModal(surahNum) {
   hkRecState.isRecording = false;
   hkRecState.seconds = 0;
 
-  document.getElementById('hk-rec-modal-title').textContent = `Setor Hafalan · ${name}`;
+  document.getElementById('hk-rec-modal-title').textContent = `Tambah hafalan baru · ${name}`;
   document.getElementById('hk-rec-range-label').textContent = `Ayat ${suggestFrom} – ${suggestTo}`;
   document.getElementById('hk-rec-label').textContent = 'Tap untuk rekam';
   hkRecState.silent = false;
@@ -4218,6 +2767,8 @@ async function saveHkRecording() {
   const from = parseInt(document.getElementById('hk-rec-from').value) || hkRecState.from;
   const to = parseInt(document.getElementById('hk-rec-to').value) || hkRecState.to;
   const surahNum = hkRecState.surahNum;
+  const total = surahLength(surahNum);
+  if (from < 1 || to > total || to < from) { showToast(`Isi ayat antara 1 dan ${total}`); return; }
 
   const data = getHafalankuData();
   const entry = data.find(d => d.surahNum === surahNum);
@@ -4252,75 +2803,18 @@ async function saveHkRecording() {
 
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
   trackDailyActivity('hafalan');
 
   // Close modal
   document.getElementById('hk-rec-modal').classList.remove('open');
-  showToast(currentUser
-    ? `✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`
-    : `✅ Ayat ${from}–${to} tercatat. Masuk supaya rekamannya ikut tersimpan`);
+  const guestNote = currentUser ? '' : 'Masuk supaya rekamannya ikut tersimpan.';
+  if (!celebrateIfPending(`${surahName(surahNum)} ayat ${from}–${to} masuk hafalanmu`, guestNote)) {
+    showToast(currentUser
+      ? `✅ Ayat ${from}–${to} tercatat & rekaman tersimpan!`
+      : `✅ Ayat ${from}–${to} tercatat. Masuk supaya rekamannya ikut tersimpan`);
+  }
   playCorrectSound();
-}
-
-// Play archived recording
-let _hkArchiveAudio = null;
-let _hkArchivePlaying = null; // track which button is currently playing: {surahNum, recIdx}
-
-function playHkArchive(surahNum, recIdx) {
-  const data = getHafalankuData();
-  const entry = data.find(d => d.surahNum === surahNum);
-  if (!entry || !entry.recordings[recIdx]) return;
-  const rec = entry.recordings[recIdx];
-  const btnId = `hk-play-${surahNum}-${recIdx}`;
-  const btn = document.getElementById(btnId);
-
-  // If same recording is playing → pause it
-  if (_hkArchiveAudio && _hkArchivePlaying &&
-      _hkArchivePlaying.surahNum === surahNum && _hkArchivePlaying.recIdx === recIdx) {
-    if (!_hkArchiveAudio.paused) {
-      _hkArchiveAudio.pause();
-      if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-      return;
-    } else {
-      // Resume
-      _hkArchiveAudio.play().catch(() => showToast('Gagal memutar audio'));
-      if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/></svg>';
-      return;
-    }
-  }
-
-  // Stop previous if different
-  if (_hkArchiveAudio) {
-    _hkArchiveAudio.pause();
-    _hkArchiveAudio = null;
-    // Reset previous button icon
-    if (_hkArchivePlaying) {
-      const prevBtn = document.getElementById(`hk-play-${_hkArchivePlaying.surahNum}-${_hkArchivePlaying.recIdx}`);
-      if (prevBtn) prevBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-    }
-  }
-
-  if (!rec.audioUrl) { showToast('Audio tidak tersedia'); return; }
-
-  _hkArchiveAudio = new Audio(rec.audioUrl);
-  _hkArchivePlaying = { surahNum, recIdx };
-
-  // Change icon to pause
-  if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="3" width="4" height="18"/><rect x="15" y="3" width="4" height="18"/></svg>';
-
-  _hkArchiveAudio.onended = () => {
-    // Reset icon back to play when finished
-    if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-    _hkArchivePlaying = null;
-    _hkArchiveAudio = null;
-  };
-
-  _hkArchiveAudio.play().catch(() => {
-    showToast('Gagal memutar audio');
-    if (btn) btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
-    _hkArchivePlaying = null;
-  });
 }
 
 // ══════════════════════════════════════════════════════════════════
@@ -4420,12 +2914,6 @@ function saveEditSetoran() {
 
   closeEditSetoranModal();
   renderHafalankuList();
-  // Re-render full-list modal if open
-  const allModal = document.getElementById('all-recordings-modal');
-  if (allModal && allModal.classList.contains('open')) {
-    const openSurahNum = parseInt(allModal.dataset.surahNum);
-    if (openSurahNum === surahNum) renderAllRecordingsList(surahNum);
-  }
   showToast('✅ Rentang ayat diperbarui');
 }
 
@@ -4450,264 +2938,24 @@ async function confirmDeleteSetoran(surahNum, recIdx) {
   recomputeCheckedAyahs(entry);
   saveHafalankuData(data);
   renderHafalankuList();
-  renderHafalankuBeranda();
-  // Re-render full-list modal if open
-  const allModal = document.getElementById('all-recordings-modal');
-  if (allModal && allModal.classList.contains('open')) {
-    const openSurahNum = parseInt(allModal.dataset.surahNum);
-    if (openSurahNum === surahNum) renderAllRecordingsList(surahNum);
-  }
+  renderHomeHero();
   const audioDeleted = await deleteAudioFiles([rec.audioUrl]);
   showToast(audioDeleted ? 'Setoran dihapus' : '⚠️ Setoran dihapus, tapi file rekamannya belum terhapus');
 }
 
-// ── "Lihat Semua" modal showing all recordings ──
-function openAllRecordingsModal(surahNum) {
-  const modal = document.getElementById('all-recordings-modal');
-  modal.dataset.surahNum = surahNum;
-  const data = getHafalankuData();
-  const entry = data.find(d => d.surahNum === surahNum);
-  if (!entry) return;
-  const meta = JUZ_SURAHS[surahNum] || SURAHS[surahNum];
-  const surahName = meta ? meta.name : 'Surah ' + surahNum;
-  document.getElementById('all-recordings-title').textContent = `${surahNum}. ${surahName}`;
-  renderAllRecordingsList(surahNum);
-  modal.classList.add('open');
-  modal.setAttribute('aria-hidden', 'false');
-}
-
-function renderAllRecordingsList(surahNum) {
-  const data = getHafalankuData();
-  const entry = data.find(d => d.surahNum === surahNum);
-  const listEl = document.getElementById('all-recordings-list');
-  if (!entry || !entry.recordings || entry.recordings.length === 0) {
-    listEl.innerHTML = '<div class="hk-rec-empty">Belum ada setoran</div>';
-    document.getElementById('all-recordings-count').textContent = '0';
-    return;
-  }
-  // Show newest first (reverse order from storage)
-  const recs = entry.recordings;
-  document.getElementById('all-recordings-count').textContent = recs.length;
-
-  listEl.innerHTML = recs.map((r, idx) => {
-    // idx here is the real index in storage array
-    return `
-      <div class="hk-rec-item-v2">
-        <div class="hk-rec-item-row">
-          <div class="hk-rec-item-info">
-            <div class="hk-rec-item-range">Ayat ${r.from}–${r.to}</div>
-            <div class="hk-rec-item-date">${r.date || '—'} · ${r.duration || 0}s</div>
-          </div>
-          <div class="hk-rec-item-actions">
-            <button class="hk-rec-action-btn" onclick="openEditSetoranModal(${surahNum},${idx})" aria-label="Edit rentang ayat" title="Edit ayat">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </button>
-            <button class="hk-rec-action-btn hk-rec-action-danger" onclick="confirmDeleteSetoran(${surahNum},${idx})" aria-label="Hapus setoran" title="Hapus">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>
-          </div>
-        </div>
-        ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" data-rec-url="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
-      </div>`;
-  }).reverse().join(''); // newest first
-  signRecordingPlayers(listEl.querySelectorAll('audio[data-rec-url]'));
-}
-
-function closeAllRecordingsModal(e) {
-  if (e && e.target !== e.currentTarget && !e.target.classList.contains('modal-close-btn')) return;
-  const modal = document.getElementById('all-recordings-modal');
-  modal.classList.remove('open');
-  modal.setAttribute('aria-hidden', 'true');
-}
-
-// ── Render ──
-
-function renderHafalankuList() {
-  const data = getHafalankuData();
-  const container = document.getElementById('hafalanku-list');
-  // Hide compact "+ Tambah" header button when empty (hero CTA replaces it)
-  const headerAddBtn = document.getElementById('hafalanku-add-btn');
-  if (headerAddBtn) headerAddBtn.style.display = data.length === 0 ? 'none' : '';
-
-  if (data.length === 0) {
-    container.innerHTML = '';
-    container.appendChild(createHafalankuEmpty());
-    return;
-  }
-
-  container.innerHTML = data.map(entry => {
-    const meta = JUZ_SURAHS[entry.surahNum] || SURAHS[entry.surahNum];
-    const name = meta ? meta.name : 'Surah ' + entry.surahNum;
-    const totalAyahs = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 0;
-    const checked = entry.checkedAyahs ? entry.checkedAyahs.length : 0;
-    const pct = totalAyahs > 0 ? Math.round((checked / totalAyahs) * 100) : 0;
-    const isComplete = pct >= 100;
-
-    // Ayat grid — always individual boxes, capped height for long surahs
-    let ayatHtml = '';
-    for (let i = 1; i <= totalAyahs; i++) {
-      const isChecked = entry.checkedAyahs && entry.checkedAyahs.includes(i);
-      const stateLabel = isChecked ? 'sudah dihafal' : 'belum dihafal';
-      ayatHtml += `<div class="ayat-check${isChecked ? ' checked' : ''}" style="cursor:default;font-size:11px" role="img" aria-label="Ayat ${i}, ${stateLabel}">${i}</div>`;
-    }
-    const needsScroll = totalAyahs > 50;
-    const gridId = 'hk-ayat-scroll-' + entry.surahNum;
-    const ayatGridWrapped = needsScroll
-      ? `<div class="ayat-scroll-wrap collapsed" id="${gridId}">
-           <div class="ayat-checks">${ayatHtml}</div>
-           <div class="ayat-scroll-fade" id="${gridId}-fade"></div>
-         </div>
-         <button class="ayat-expand-btn" id="${gridId}-btn" onclick="event.stopPropagation();toggleAyatScroll('${gridId}')">
-           <span id="${gridId}-label">Tampilkan semua ${totalAyahs} ayat</span>
-           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-         </button>`
-      : `<div class="ayat-checks">${ayatHtml}</div>`;
-
-    // Recording history — show max 3 latest (newest first) + "Lihat Semua" button for the rest
-    const recs = entry.recordings || [];
-    const RECENT_LIMIT = 3;
-    let recsHtml = '';
-    if (recs.length > 0) {
-      // Newest first: reverse a copy of the array, then take top N
-      // Use `.map` to remember original index so edit/delete target right one
-      const indexed = recs.map((r, i) => ({ r, idx: i }));
-      indexed.reverse(); // newest at top
-      const visibleRecs = indexed.slice(0, RECENT_LIMIT);
-      const hiddenCount = Math.max(0, recs.length - RECENT_LIMIT);
-      recsHtml = `<div class="hk-rec-history">
-        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between">
-          <span>Riwayat Setoran${recs.length > 0 ? ` (${recs.length})` : ''}</span>
-          ${hiddenCount > 0 ? `<button class="hk-rec-view-all" onclick="event.stopPropagation();openAllRecordingsModal(${entry.surahNum})">Lihat Semua <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:middle"><polyline points="9 18 15 12 9 6"/></svg></button>` : ''}
-        </div>
-        ${visibleRecs.map(({ r, idx }) => {
-          return `
-          <div class="hk-rec-item-v2" data-rec-idx="${idx}">
-            <div class="hk-rec-item-row">
-              <div class="hk-rec-item-info">
-                <div class="hk-rec-item-range">Ayat ${r.from}–${r.to}</div>
-                <div class="hk-rec-item-date">${r.date || '—'} · ${r.duration || 0}s</div>
-              </div>
-              <div class="hk-rec-item-actions">
-                <button class="hk-rec-action-btn" onclick="event.stopPropagation();openEditSetoranModal(${entry.surahNum},${idx})" aria-label="Edit rentang ayat" title="Edit ayat">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                </button>
-                <button class="hk-rec-action-btn hk-rec-action-danger" onclick="event.stopPropagation();confirmDeleteSetoran(${entry.surahNum},${idx})" aria-label="Hapus setoran" title="Hapus">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                </button>
-              </div>
-            </div>
-            ${r.audioUrl ? `<audio controls preload="none" class="hk-rec-audio" data-rec-url="${esc(r.audioUrl)}"></audio>` : '<div class="hk-rec-no-audio">Rekaman tidak tersedia</div>'}
-          </div>`;
-        }).join('')}
-      </div>`;
-    }
-
-    return `
-      <div class="hafalanku-item">
-        <div class="hafalanku-item-top hafalanku-item-expand" onclick="toggleHafalankuExpand(${entry.surahNum})">
-          <span class="hafalanku-item-name">${isComplete ? '✅ ' : ''}${entry.surahNum}. ${name}</span>
-          <span style="display:flex;align-items:center;gap:6px">
-            <span class="hafalanku-item-pct">${pct}%</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted2)" stroke-width="2.5" style="transition:transform 0.2s"><polyline points="6 9 12 15 18 9"/></svg>
-          </span>
-        </div>
-        <div class="hafalanku-item-bar">
-          <div class="hafalanku-item-fill" style="width:${pct}%"></div>
-        </div>
-        <div class="hafalanku-item-meta">
-          <span>${checked}/${totalAyahs} ayat · ${recs.length} setoran</span>
-          <span style="cursor:pointer;color:var(--err);font-weight:700;font-size:11px" onclick="event.stopPropagation();removeHafalanSurah(${entry.surahNum})">Hapus</span>
-        </div>
-        <div class="hafalanku-ayat-grid" id="hk-grid-${entry.surahNum}">
-          <!-- Setor hafalan -->
-          <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:8px;line-height:1.5">Setor hafalan untuk dapat checklist progres ayat</div>
-          <button class="hk-rec-start-btn" onclick="event.stopPropagation();openHkRecModal(${entry.surahNum})" style="width:100%;justify-content:center;margin-bottom:12px">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-            Setor Tambah Hafalan
-          </button>
-          <!-- Ayat grid -->
-          <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--font-mono);margin-bottom:6px">Progress Ayat</div>
-          ${ayatGridWrapped}
-          ${recsHtml}
-        </div>
-      </div>`;
-  }).join('');
-  signRecordingPlayers(container.querySelectorAll('audio[data-rec-url]'));
-}
-
-function createHafalankuEmpty() {
-  const div = document.createElement('div');
-  div.className = 'hafalanku-empty-hero';
-  div.id = 'hafalanku-empty';
-  div.innerHTML = `
-    <div class="hafalanku-empty-icon" aria-hidden="true">📖</div>
-    <div class="hafalanku-empty-title">Belum ada hafalan</div>
-    <div class="hafalanku-empty-sub">Mulai pantau perjalanan hafalanmu dengan menambah surat yang sedang kamu hafal.</div>
-    <button class="btn-primary hafalanku-empty-cta" onclick="openAddSurahModal()">
-      <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      Tambah Surah Pertama
-    </button>`;
-  return div;
-}
-
-function renderHafalankuBeranda() {
-  const data = getHafalankuData();
-  const card = document.getElementById('hafalanku-beranda');
-  if (data.length === 0) {
-    card.style.display = 'none';
-    return;
-  }
-  card.style.display = 'block';
-
-  let totalAyahs = 0, totalChecked = 0, totalRecs = 0;
-  data.forEach(entry => {
-    const meta = JUZ_SURAHS[entry.surahNum] || SURAHS[entry.surahNum];
-    const count = meta ? (meta.ayahs ? meta.ayahs.length : meta.ayahCount) : 0;
-    totalAyahs += count;
-    totalChecked += entry.checkedAyahs ? entry.checkedAyahs.length : 0;
-    totalRecs += entry.recordings ? entry.recordings.length : 0;
-  });
-
-  const pct = totalAyahs > 0 ? Math.round((totalChecked / totalAyahs) * 100) : 0;
-  document.getElementById('hk-beranda-count').textContent = data.length + ' surah';
-  document.getElementById('hk-beranda-fill').style.width = pct + '%';
-  document.getElementById('hk-beranda-ayat').textContent = totalChecked;
-  document.getElementById('hk-beranda-total').textContent = totalAyahs;
-  // Sync ARIA progress values for screen readers
-  const progressWrap = document.getElementById('hk-beranda-progress');
-  if (progressWrap) {
-    progressWrap.setAttribute('aria-valuenow', pct);
-    progressWrap.setAttribute('aria-label', `Progress hafalan keseluruhan ${pct} persen, ${totalChecked} dari ${totalAyahs} ayat`);
-  }
-}
+// Tampilan daftar dan detailnya ada di hafalanku.js
 
 function initHafalankuPage() {
   populateSurahSel('hk-add-surah-sel', 114);
   renderHafalankuList();
-  renderHafalankuBeranda();
+  renderHomeHero();
 }
 
 
 window.addEventListener('DOMContentLoaded', async () => {
-  // Remember last surah picks or default to Al-Fatihah (1)
-  const lastMurojaahSurah = parseInt(localStorage.getItem('murajaah_last_surah')) || 1;
-  const lastAudioSurah = parseInt(localStorage.getItem('murajaah_last_audio_surah')) || 1;
-
   // Populate all selectors
-  populateSurahSel('hafalanSurahSel', lastMurojaahSurah);
-  populateSurahSel('audioSurahSel', lastAudioSurah);
   populateSurahSel('setoran-surah-sel', 1);
   // Initialize audio status text now that surah list is loaded
-  setTimeout(() => { try { updateAudioStatusText(); } catch(e){} }, 0);
-
-  // Init sambung ayat multi-select
-  initSambungPage();
-
-  // Load default surah for hafalan
-  await loadSurah();
-
-  // Apply default mode (murojaah/uji)
-  setMurojaahMode('uji');
 
   // Init beranda
   initBeranda();
