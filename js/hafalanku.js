@@ -39,7 +39,7 @@ function learningCard(h) {
   const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n);
   return `<div class="surah-card"><button class="surah-open" data-open="${n}" aria-label="${surahName(n)}, ${done} dari ${total} ayat. Lihat detail">
       <span><b>${n}. ${surahName(n)}</b><small>${done} dari ${total} ayat. ${hafalanNote(h)}</small></span>${icon('next', 18)}</button>${progressLine(h)}
-    <div class="button-row${done ? '' : ' single'}">${done ? `<button class="btn-secondary" data-review="${n}">Murojaah</button>` : ''}<button class="btn-primary" data-record="${n}">${done || learnProgress(n) ? `Lanjut ayat ${nextLearnAyah(n)}` : 'Mulai Setoran'}</button></div></div>`;
+    <div class="button-row${done ? '' : ' single'}">${done ? `<button class="btn-secondary" data-review="${n}">Murojaah</button>` : ''}<button class="btn-primary" data-record="${n}">${done || learnProgress(n) ? `Lanjut ayat ${nextLearnAyah(n)}` : 'Mulai menghafal'}</button></div></div>`;
 }
 // Baris surah yang sudah hafal semua
 function completeRow(h) {
