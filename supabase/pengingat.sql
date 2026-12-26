@@ -11,7 +11,7 @@ create table if not exists public.circle_nudges (
   to_member uuid not null references public.circle_members (id) on delete cascade,
   day date not null,
   kind text not null check (kind in ('ingat', 'semangat')),
-  message smallint not null check (message between 0 and 2),
+  message text not null check (char_length(message) between 1 and 100),
   created_at timestamptz not null default now(),
   primary key (from_member, to_member, day, kind)
 );
@@ -97,12 +97,12 @@ $$;
 
 -- ── Hanya untuk fungsi pengirim (service_role) ──
 -- Mencatat pesannya, lalu membalas alamat push yang perlu dikirimi.
-create or replace function public.nudge_send(p_user uuid, p_members uuid[], p_message integer, p_today date) returns jsonb
+-- 'ingat' hanya untuk yang belum murojaah hari ini, 'semangat' hanya untuk yang sudah.
+create or replace function public.nudge_send(p_user uuid, p_members uuid[], p_kind text, p_message text, p_today date) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   me public.circle_members;
   m public.circle_members;
-  new_kind text;
   result jsonb := '[]';
 begin
   perform private.check_today(p_today);
@@ -112,12 +112,13 @@ begin
     select x.* from public.circle_members x
     where x.id = any (p_members) and x.circle_id = me.circle_id and x.id <> me.id
       and x.allow_nudge and not private.is_paused(x.id, p_today)
+      and (p_kind = 'semangat') = exists (select 1 from public.circle_reads r where r.member_id = x.id and r.day = p_today)
   loop
-    new_kind := case when exists (select 1 from public.circle_reads where member_id = m.id and day = p_today) then 'semangat' else 'ingat' end;
+    delete from public.circle_nudges where to_member = m.id and day < p_today - 7; -- pesan lama tidak perlu disimpan
     insert into public.circle_nudges (from_member, to_member, day, kind, message)
-      values (me.id, m.id, p_today, new_kind, p_message) on conflict do nothing;
+      values (me.id, m.id, p_today, p_kind, p_message) on conflict do nothing;
     if found then
-      result := result || jsonb_build_object('from', me.name, 'kind', new_kind, 'devices', (
+      result := result || jsonb_build_object('from', me.name, 'devices', (
         select coalesce(jsonb_agg(jsonb_build_object('endpoint', d.endpoint, 'p256dh', d.p256dh, 'auth', d.auth)), '[]')
         from public.push_devices d where d.user_id = m.user_id
       ));
@@ -144,11 +145,11 @@ $$;
 -- ── Izin ──
 revoke execute on function
   public.nudge_state(date), public.nudge_allow(boolean), public.push_save(text, text, text), public.push_forget(text),
-  public.nudge_send(uuid, uuid[], integer, date), public.push_key(text, text), public.push_drop(text[])
+  public.nudge_send(uuid, uuid[], text, text, date), public.push_key(text, text), public.push_drop(text[])
   from public, anon, authenticated;
 grant execute on function
   public.nudge_state(date), public.nudge_allow(boolean), public.push_save(text, text, text), public.push_forget(text)
   to authenticated;
 grant execute on function
-  public.nudge_send(uuid, uuid[], integer, date), public.push_key(text, text), public.push_drop(text[])
+  public.nudge_send(uuid, uuid[], text, text, date), public.push_key(text, text), public.push_drop(text[])
   to service_role;
