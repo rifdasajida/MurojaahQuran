@@ -4,6 +4,7 @@
 // ════════════════════════════════════════════════════════════
 Object.assign(ICONS, {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  people: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500a6.500 6.500 0 0 1 3.500 5.500"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   doc: '<path d="M6 3h8l4 4v14H6zM9 12h6M9 16h6"/>',
   exit: '<path d="M14 4H5v16h9M10 12h11m-4-4 4 4-4 4"/>',
@@ -47,7 +48,7 @@ function deleteStepOneHtml() {
   const row = (name, label, note, attr = '') => `<div>${icon(name, 20)}<span>${label}<small${attr}>${note}</small></span></div>`;
   return `${accountHead('Hapus akun', 'Langkah 1 dari 2', 'Kembali ke akun')}
     <div class="page-sheet"><h3 class="group-title">Yang ikut terhapus</h3>
-      <div class="soft-card account-list">${row('book', 'Hafalan', data.length ? `${ayahs} ayat di ${data.length} surah` : 'Belum ada hafalan')}${row('mic', 'Rekaman setoran', recordingCountText(), ' data-count')}${row('flame', 'Streak dan riwayat', `${getActivityDates().length} hari aktif`)}${row('user', 'Nama dan email', escapeHtml(currentUser.email || ''))}</div>
+      <div class="soft-card account-list">${row('book', 'Hafalan', data.length ? `${ayahs} ayat di ${data.length} surah` : 'Belum ada hafalan')}${row('mic', 'Rekaman setoran', recordingCountText(), ' data-count')}${row('flame', 'Streak dan riwayat', `${getActivityDates().length} hari aktif`)}${_circle ? row('people', 'Lingkaran teman', `Kamu keluar dari ${escapeHtml(_circle.name)}`) : ''}${row('user', 'Nama dan email', escapeHtml(currentUser.email || ''))}</div>
       <div data-download-area aria-live="polite">${downloadHtml()}</div>
       <button class="btn-primary account-next" data-step="2">Lanjut</button></div>`;
 }

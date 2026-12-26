@@ -452,6 +452,7 @@ function initSupabase() {
           clearLocalUserData();
         }
       } catch(e) {}
+      showPendingInvitation(); // teman.js
     }
     hideLoading();
   }).catch(() => hideLoading());
@@ -529,6 +530,8 @@ async function onLoggedIn(user) {
   renderHafalankuList(); // pesan "Kamu belum masuk" hilang
   if (currentPage === 'akun') showAkunPage();
   refreshBeranda();
+  await loadCircle(); // teman.js
+  showPendingInvitation();
 }
 
 function onLoggedOut() {
@@ -685,6 +688,7 @@ function trackDailyActivity(type) {
     dates.sort();
     localStorage.setItem('murajaah_activity_dates', JSON.stringify(dates));
     syncActivityToCloud();
+    loadCircle(); // teman ikut melihat lenteranya menyala
     queueCelebration();
     if (currentPage === 'beranda') refreshBeranda();
   }
@@ -770,6 +774,7 @@ function calcActivityStreak() {
 async function refreshBeranda() {
   renderHomeHero();
   renderTargetCard();
+  renderCircleCard();
   renderCalendar(getActivityDates());
 }
 
