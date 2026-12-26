@@ -4,7 +4,7 @@
 //  Berisi: bagian atas Beranda, kartu target, layar apresiasi, dan detail streak.
 //  Dimuat setelah app.js dan memakai data aktivitas dari sana.
 // ════════════════════════════════════════════════════════════
-const STREAK_TARGETS = [3, 7, 14, 30, 60, 100];
+const STREAK_TARGETS = [3, 7, 30, 60, 100, 365];
 const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 const STAR_POINTS = '12,1 15.21,4.24 19.78,4.22 19.76,8.79 23,12 19.76,15.21 19.78,19.78 15.21,19.76 12,23 8.79,19.76 4.22,19.78 4.24,15.21 1,12 4.24,8.79 4.22,4.22 8.79,4.24';
@@ -25,6 +25,15 @@ function lanternSvg(lit) {
 }
 const lantern = lit => `<div class="lantern${lit ? '' : ' dim'}" aria-hidden="true">${lanternSvg(lit)}</div>`;
 const starBadge = (n, on) => `<span class="star-badge${on ? ' on' : ''}" aria-hidden="true">${STAR_SVG}<b>${n}</b></span>`;
+
+// Lencana: makin jauh targetnya, makin rumit anyaman bintangnya
+function carvedBadge(n, on) {
+  const level = n < 7 ? 0 : n < 30 ? 1 : n < 100 ? 2 : 3;
+  const line = turn => `<polygon points="${STAR_POINTS}" transform="rotate(${turn} 12 12) translate(2 2) scale(.8333)" fill="none" stroke-width=".48"/>`;
+  const dots = Array.from({ length: 8 }, (_, i) => `<circle cx="20.1" cy="12" r=".68" transform="rotate(${i * 45 + 22.5} 12 12)"/>`).join('');
+  return `<span class="star-badge carved${on ? ' on' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="${STAR_POINTS}" fill="currentColor"/>
+    <g class="carving">${level > 0 ? line(0) : ''}${level > 1 ? line(22.5) : ''}${level > 2 ? dots : ''}</g>${level ? '<circle class="badge-core" cx="12" cy="12" r="5.3"/>' : ''}</svg><b>${n}</b></span>`;
+}
 
 // ── Hitungan ──
 const isActiveToday = () => getActivityDates().includes(localDateStr());
@@ -101,7 +110,7 @@ function renderTargetCard() {
   const nudge = hour < 12 ? 'Mulai hari dengan murajaah!' : hour < 17 ? 'Belum aktif hari ini' : 'Hari hampir berakhir!';
   document.getElementById('target-card').innerHTML =
     `<button class="target-head" onclick="openStreakDetail()" aria-label="${target ? `Target ${target} hari, ${target - streak} hari lagi` : 'Semua target tercapai'}, lihat detail streak">${
-      starBadge(target || 100, !target)}<span><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b><small>${
+      starBadge(target || STREAK_TARGETS.at(-1), !target)}<span><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b><small>${
       target ? `${target - streak} hari lagi` : 'Masyaa Allah, istiqomahmu luar biasa'}</small></span>${strokeIcon(ICON_NEXT, 16)}</button>${
       target ? targetBar(streak, target) : ''}${
       isActiveToday() ? '' : `<div class="target-nudge"><span><b>${nudge}</b>Baca 1 ayat dari hafalan hari ini.</span><button onclick="startMurojaah()">Mulai</button></div>`}`;
@@ -231,13 +240,13 @@ function openStreakDetail() {
     <div class="detail-sheet">
       <section><div class="detail-target"><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b>${target ? `<span>${target - streak} hari lagi</span>` : ''}</div>${target ? targetBar(streak, target) : ''}</section>
       ${lit ? '' : '<div class="detail-cta"><button class="btn-primary" onclick="startMurojaah()">Terangi dengan murojaah</button></div>'}
+      <section><h3>Lencana</h3><div class="detail-badges">${STREAK_TARGETS.map(t =>
+        `<div>${carvedBadge(t, best >= t)}<b>${t} hari</b><small>${best >= t ? 'Tercapai' : 'Belum'}</small></div>`).join('')}</div></section>
       <section class="detail-how"><h3>Cara menambah streak</h3><p>Baca minimal 1 ayat dari hafalan setiap hari, lewat salah satu ini:</p>
         <ul><li><b>Murojaah</b><span>1 ayat selesai dibaca</span></li><li><b>Hafalanku</b><span>1 setoran tersimpan</span></li><li><b>Sambung Ayat</b><span>1 soal dijawab</span></li></ul>
         <p>Streak mulai lagi dari 0 kalau satu hari penuh terlewat.</p></section>
       <section id="detail-calendar">${detailCalendar()}</section>
       <div class="detail-stats"><div><b>${activeThisMonth} hari</b><span>Aktif di bulan ini</span></div><div><b>${best} hari</b><span>Streak terpanjang</span></div></div>
-      <section><h3>Pencapaian</h3><div class="detail-badges">${STREAK_TARGETS.map(t =>
-        `<div>${starBadge(t, best >= t)}<span><span class="sr-only">Target ${t} hari: </span>${best >= t ? 'Tercapai' : 'Belum'}</span></div>`).join('')}</div></section>
     </div>`;
   openStreakScreen(el);
   el.scrollTop = 0;
