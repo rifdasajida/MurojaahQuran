@@ -213,6 +213,7 @@ function navTo(page) {
   if (page === 'setoran') refreshRiwayat();
   if (page === 'hafalan') showMurojaahPage();
   if (page === 'sambung') showSambungPage();
+  if (page === 'audio') showAudioPage();
   if (page === 'hafalanku') showHafalankuPage();
   if (page === 'akun') showAkunPage();
   // Track pageview for Vercel Analytics
@@ -375,7 +376,7 @@ function showConfirm(opts = {}) {
 // ════════════════════════════════════════════════════════════
 // Hapus data milik user dari perangkat ini (logout / ganti akun)
 function clearLocalUserData() {
-  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_menghafal', 'murajaah_logged_in_marker']
+  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_menghafal', 'murajaah_hafal_terakhir', 'murajaah_last_play', 'murajaah_logged_in_marker']
     .forEach(k => localStorage.removeItem(k));
 }
 
@@ -535,6 +536,7 @@ async function onLoggedIn(user) {
 
   renderHafalankuList(); // pesan "Kamu belum masuk" hilang
   if (currentPage === 'akun') showAkunPage();
+  if (currentPage === 'audio' && !audioPlay) showAudioPage();
   refreshBeranda();
   await loadCircle(); // teman.js
   showPendingInvitation();

@@ -12,18 +12,8 @@ const isComplete = h => h.checkedAyahs.length >= surahLength(h.surahNum);
 const percentDone = h => h.checkedAyahs.length / surahLength(h.surahNum) * 100;
 const progressLine = h => `<div class="progress-line" aria-hidden="true"><i style="width:${percentDone(h)}%"></i></div>`;
 
-// Setoran yang belum pernah diulang sejak direkam
-function freshRecording(h) {
-  const r = h.recordings[h.recordings.length - 1];
-  return r?.date && daysSince(r.date) <= 7 && (!h.lastReviewed || r.date > h.lastReviewed) ? r : null;
-}
-function hafalanNote(h) {
-  const weak = weakAyahs(h), fresh = freshRecording(h);
-  if (!h.checkedAyahs.length) return 'Belum ada ayat yang hafal';
-  if (weak.length) return `<b class="warn-text">Perlu dilatih: ayat ${ayahRanges(weak)}</b>`;
-  if (fresh) return `<b class="warn-text">Ayat ${fresh.from === fresh.to ? fresh.from : `${fresh.from}–${fresh.to}`} baru, ${daysSince(fresh.date) < 1 ? 'ulangi besok' : 'yuk diulang'}</b>`;
-  return h.lastReviewed ? `Diulang ${relativeDay(h.lastReviewed)}` : 'Belum diulang';
-}
+const hafalanNote = h => !h.checkedAyahs.length ? 'Belum ada ayat yang hafal'
+  : h.lastReviewed ? `Diulang ${relativeDay(h.lastReviewed)}` : 'Belum diulang';
 
 // Ajakan masuk untuk tamu yang sudah punya hafalan; di halaman kosong cukup satu baris
 const guestNotice = () => currentUser ? '' :
@@ -45,8 +35,7 @@ function learningCard(h) {
 function completeRow(h) {
   const n = h.surahNum;
   return `<div class="surah-row"><button class="surah-open" data-open="${n}" aria-label="${surahName(n)}, semua ayat sudah hafal. Lihat detail"><span class="done-mark">${icon('check', 24)}</span>
-      <span><b>${n}. ${surahName(n)}</b><small>${surahLength(n)} ayat. ${hafalanNote(h)}</small></span></button>
-    <button class="pill-btn" data-review="${n}" aria-label="Murojaah ${surahName(n)}">Murojaah</button></div>`;
+      <span><b>${n}. ${surahName(n)}</b><small>${surahLength(n)} ayat. ${hafalanNote(h)}</small></span>${icon('next', 18)}</button></div>`;
 }
 
 function hafalanListHtml(data) {
@@ -61,10 +50,10 @@ function hafalanListHtml(data) {
 }
 
 function ayahGrid(h) {
-  const total = surahLength(h.surahNum), done = new Set(h.checkedAyahs), weak = new Set(weakAyahs(h));
+  const total = surahLength(h.surahNum), done = new Set(h.checkedAyahs);
   const shown = hkShowAllAyahs ? total : Math.min(total, HK_AYAH_LIMIT);
   let cells = '';
-  for (let n = 1; n <= shown; n++) cells += `<i class="${weak.has(n) ? 'weak' : done.has(n) ? 'done' : ''}">${n}</i>`;
+  for (let n = 1; n <= shown; n++) cells += `<i class="${done.has(n) ? 'done' : ''}">${n}</i>`;
   return `<div class="ayah-grid" role="img" aria-label="Sudah hafal ayat ${ayahRanges(h.checkedAyahs) || 'belum ada'}">${cells}</div>${
     total > HK_AYAH_LIMIT ? `<button class="text-btn" data-all-ayahs>${hkShowAllAyahs ? 'Ringkas' : `Tampilkan semua ${total} ayat`}</button>` : ''}`;
 }
@@ -78,6 +67,7 @@ function durationText(seconds) {
   const m = Math.floor((seconds || 0) / 60), s = (seconds || 0) % 60;
   return m ? `${m} menit${s ? ` ${s} detik` : ''}` : `${s} detik`;
 }
+const clock = seconds => `${Math.floor((seconds || 0) / 60)}:${String(Math.floor((seconds || 0) % 60)).padStart(2, '0')}`;
 function recordingList(h) {
   const newest = h.recordings.map((r, i) => ({ r, i })).reverse();
   return `<div class="section-head"><h3>Rekaman</h3>${newest.length ? `<span>${newest.length} rekaman</span>` : ''}</div>${
@@ -86,21 +76,22 @@ function recordingList(h) {
       return `<div><button class="play-btn" data-play="${i}" aria-label="Putar rekaman ayat ${range}"${r.audioUrl ? '' : ' disabled'}>${icon('play', 18)}</button>
         <div class="recording-info"><b>Ayat ${range}</b><small>${shortDate(r.date)}, ${r.audioUrl ? durationText(r.duration) : 'tanpa suara'}</small>${
           r.audioUrl ? `<audio preload="none" data-rec-url="${escapeHtml(r.audioUrl)}"></audio>` : ''}</div>
-        <button class="icon-btn" data-edit="${i}" aria-label="Ubah rentang ayat ${range}">${icon('edit', 19)}</button><button class="icon-btn danger" data-delete="${i}" aria-label="Hapus rekaman ayat ${range}">${icon('trash', 19)}</button></div>`;
+        <button class="icon-btn" data-edit="${i}" aria-label="Ubah rentang ayat ${range}">${icon('edit', 19)}</button><button class="icon-btn danger" data-delete="${i}" aria-label="Hapus rekaman ayat ${range}">${icon('trash', 19)}</button>${r.audioUrl ? `<div class="recording-bar" hidden><span data-now>0:00</span>
+          <input type="range" min="0" max="${r.duration || 1}" step="any" value="0" data-seek aria-label="Posisi rekaman ayat ${range}"><span data-length>${clock(r.duration)}</span></div>` : ''}</div>`;
     }).join('')}</div>` : '<p class="page-note">Belum ada rekaman. Setor bacaanmu untuk menandai ayat yang hafal.</p>'}`;
 }
 
 function hafalanDetailHtml(h) {
-  const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n), complete = isComplete(h), weak = weakAyahs(h);
+  const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n), complete = isComplete(h);
   const missing = Array.from({ length: total }, (_, i) => i + 1).filter(x => !h.checkedAyahs.includes(x));
   return `<div class="page-night detail"><button class="icon-btn" data-back aria-label="Kembali ke Hafalanku">${icon('back')}</button><h2>${surahName(n)}</h2>
       <p>${complete ? `Semua ${total} ayat sudah hafal` : done ? `${done} dari ${total} ayat hafal` : `${total} ayat, belum dimulai`}</p>${progressLine(h)}
       <p class="page-note">${h.lastReviewed ? `Terakhir diulang ${relativeDay(h.lastReviewed)}` : done ? 'Belum pernah diulang' : 'Setor ayat pertama untuk mulai'}</p></div>
     <div class="page-sheet"><div class="section-head"><h3>Ayat yang hafal</h3><span>${complete ? 'Semua ayat' : done ? `Belum: ${ayahRanges(missing)}` : 'Belum ada'}</span></div>
-      ${ayahGrid(h)}${weak.length ? `<p class="weak-note"><i></i>Ayat ${ayahRanges(weak)} perlu dilatih. Tandanya hilang setelah lancar di Murojaah.</p>` : ''}
+      ${ayahGrid(h)}
       ${recordingList(h)}<button class="text-btn danger wide" data-remove>Hapus surah dari Hafalanku</button></div>
     <div class="dock"><div class="button-row single">${complete
-      ? `<button class="btn-primary" data-review="${n}">${icon('mic', 18)}Murojaah</button>`
+      ? `<button class="btn-primary" data-review="${n}">${icon('mic', 18)}Murojaah Hafalan</button>`
       : `<button class="btn-primary" data-record="${n}">${icon('mic', 18)}Setor Ayat</button>`}</div></div>`;
 }
 
@@ -143,11 +134,40 @@ function toggleRecordingPlay(button) {
   document.querySelectorAll('#hafalanku-root audio').forEach(a => { if (a !== audio) a.pause(); });
   audio.play().catch(() => {}); // kalau gagal dimuat, signRecordingPlayers mencoba sekali lagi
 }
+// Bar menit rekaman: muncul setelah diputar, dan bisa digeser
+function showRecordingTime(bar, seconds) {
+  const input = bar.querySelector('input');
+  input.value = seconds;
+  input.style.setProperty('--played', `${seconds / input.max * 100}%`);
+  input.setAttribute('aria-valuetext', `${clock(seconds)} dari ${clock(input.max)}`);
+  bar.querySelector('[data-now]').textContent = clock(seconds);
+}
 // Event media tidak naik ke induknya, jadi ditangkap di fase capture
-['play', 'pause', 'ended'].forEach(type => document.getElementById('hafalanku-root').addEventListener(type, e => {
-  const button = e.target.closest?.('.recordings > div')?.querySelector('[data-play]');
-  if (button) button.innerHTML = icon(type === 'play' ? 'pause' : 'play', 18);
+['play', 'pause', 'ended', 'timeupdate', 'durationchange'].forEach(type => document.getElementById('hafalanku-root').addEventListener(type, e => {
+  const audio = e.target, row = audio.closest?.('.recordings > div'), bar = row?.querySelector('.recording-bar');
+  if (!bar) return;
+  if (type === 'timeupdate') { if (!('dragging' in bar.dataset)) showRecordingTime(bar, audio.currentTime); return; }
+  if (type === 'durationchange') {
+    // Rekaman dari browser sering tidak mencatat panjangnya; saat itu dipakai lama rekaman yang tersimpan
+    if (!isFinite(audio.duration)) return;
+    bar.querySelector('input').max = audio.duration;
+    bar.querySelector('[data-length]').textContent = clock(Math.round(audio.duration));
+    return;
+  }
+  const playing = type === 'play', button = row.querySelector('[data-play]');
+  button.innerHTML = icon(playing ? 'pause' : 'play', 18);
+  button.setAttribute('aria-label', button.getAttribute('aria-label').replace(/^\S+/, playing ? 'Jeda' : 'Putar'));
+  if (playing) bar.hidden = false;
+  if (type === 'ended') showRecordingTime(bar, 0);
 }, true));
+['input', 'change'].forEach(type => document.getElementById('hafalanku-root').addEventListener(type, e => {
+  if (!('seek' in e.target.dataset)) return;
+  const bar = e.target.parentElement;
+  showRecordingTime(bar, +e.target.value);
+  if (type === 'input') { bar.dataset.dragging = ''; return; }
+  delete bar.dataset.dragging;
+  bar.parentElement.querySelector('audio').currentTime = +e.target.value;
+}));
 
 document.getElementById('hafalanku-root').addEventListener('click', e => {
   const button = e.target.closest('button');

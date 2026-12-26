@@ -97,6 +97,7 @@ function renderHomeHero() {
   const summary = h.surahs ? `${h.surahs} surah, total ${h.total} ayat` : 'Yuk mulai hafalan pertama';
   const stat = (action, label, value, title, note) =>
     `<button class="hero-stat" onclick="${action}" aria-label="${label}"><b>${value}</b><span>${title}${strokeIcon(ICON_NEXT, 15)}</span><small>${note}</small></button>`;
+  document.getElementById('greeting-sub').textContent = lit ? 'MasyaAllah, kamu sudah murojaah hari ini.' : 'Semangat murojaah hari ini!';
   document.getElementById('home-hero').innerHTML = lantern(lit) +
     `<div class="hero-stats">${
       stat('openStreakDetail()', `${streak} hari streak, ${status}, lihat detail`, streak, 'Hari streak', status)}${
@@ -107,7 +108,7 @@ function renderTargetCard() {
   const { streak } = calcActivityStreak();
   const target = nextTarget(streak);
   const hour = new Date().getHours();
-  const nudge = hour < 12 ? 'Mulai hari dengan murajaah!' : hour < 17 ? 'Belum aktif hari ini' : 'Hari hampir berakhir!';
+  const nudge = hour < 12 ? 'Mulai hari dengan murojaah!' : hour < 17 ? 'Belum aktif hari ini' : 'Hari hampir berakhir!';
   document.getElementById('target-card').innerHTML =
     `<button class="target-head" onclick="openStreakDetail()" aria-label="${target ? `Target ${target} hari, ${target - streak} hari lagi` : 'Semua target tercapai'}, lihat detail streak">${
       starBadge(target || STREAK_TARGETS.at(-1), !target)}<span><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b><small>${
@@ -240,9 +241,9 @@ function openStreakDetail() {
     <div class="detail-sheet">
       <section><div class="detail-target"><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b>${target ? `<span>${target - streak} hari lagi</span>` : ''}</div>${target ? targetBar(streak, target) : ''}</section>
       ${lit ? '' : '<div class="detail-cta"><button class="btn-primary" onclick="startMurojaah()">Terangi dengan murojaah</button></div>'}
-      <section class="detail-how"><h3>Cara menambah streak</h3><p>Baca minimal 1 ayat dari hafalan setiap hari, lewat salah satu ini:</p>
-        <ul><li><b>Murojaah</b><span>1 ayat selesai dibaca</span></li><li><b>Hafalanku</b><span>1 ayat selesai dibaca atau disetor</span></li><li><b>Sambung Ayat</b><span>1 soal dijawab</span></li></ul>
-        <p>Streak mulai lagi dari 0 kalau satu hari penuh terlewat.</p></section>
+      <section class="detail-how"><h3>Cara menambah streak</h3><p>Minimal hafal atau murojaah 1 ayat setiap hari.</p>
+        <ul><li><b>Murojaah</b><span>1 ayat selesai diulang hafalannya</span></li><li><b>Hafalanku</b><span>1 ayat selesai dihafal atau disetor</span></li><li><b>Sambung Ayat</b><span>1 soal dijawab</span></li></ul>
+        <p>Streak akan hilang apabila 1 hari terlewat.</p></section>
       <section id="detail-calendar">${detailCalendar()}</section>
       <div class="detail-stats"><div><b>${activeThisMonth} hari</b><span>Aktif di bulan ini</span></div><div><b>${best} hari</b><span>Streak terpanjang</span></div></div>
       <section><h3>Pencapaian</h3><div class="detail-badges">${STREAK_TARGETS.map(t =>

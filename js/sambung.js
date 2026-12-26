@@ -54,7 +54,7 @@ function showSambungPage() {
 function renderSambungPage() {
   const { source } = sambungPick, summary = sambungSummary();
   const tabs = [...(sambungMine().length ? [['mine', 'Hafalanku']] : []), ['surah', 'Surah'], ['juz', 'Juz']];
-  redraw(document.getElementById('sambung-root'), `<div class="page-night"><h2>Sambung Ayat</h2><p class="page-note">Dengar satu ayat, lalu lanjutkan ayat berikutnya.</p>
+  redraw(document.getElementById('sambung-root'), `<div class="page-night"><h2>Sambung Ayat</h2><p class="page-note">Perkuat hafalanmu dengan tes sambung ayat.</p>
       <div class="page-tabs" role="group" aria-label="Ambil soal dari">${tabs.map(([k, label]) => `<button data-source="${k}" aria-pressed="${source === k}">${label}</button>`).join('')}</div></div>
     <div class="page-sheet">${sambungChoices()}</div>
     <div class="dock"><p class="dock-note" role="status">${summary || `Pilih minimal 1 ${source === 'juz' ? 'juz' : 'surah'}`}</p><button class="btn-primary" data-start${summary ? '' : ' disabled'}>Mulai Sambung Ayat</button></div>`);

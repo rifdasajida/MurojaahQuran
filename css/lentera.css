@@ -104,8 +104,8 @@
 .target-nudge button { flex: none; margin-left: auto; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: var(--accent); color: #fff; font: 700 14px var(--font); cursor: pointer; }
 .target-nudge button:active { background: var(--accent-h); }
 
+.cal-header { align-items: center; }
 .cal-title { font-size: 18px; letter-spacing: -.3px; }
-.cal-sub { margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--muted); }
 .cal-nav-btn { position: relative; width: 36px; height: 36px; border-radius: 12px; }
 .cal-nav-btn::after { content: ''; position: absolute; inset: -4px 0; }
 .cal-month { font-size: 13px; font-weight: 700; }
@@ -222,8 +222,10 @@
 
 @media (max-width: 379px) {
   .nav-item { font-size: 10px; }
-  .greeting-name { font-size: 21px; }
+  .greeting-name { font-size: 20px; }
+  .topbar-username { display: none; }
 }
+@media (max-width: 340px) { .greeting-name { font-size: 17px; } }
 @media (max-height: 700px) {
   .done-num { font-size: 84px; }
   #streak-done .lantern { width: 128px; height: 160px; }
