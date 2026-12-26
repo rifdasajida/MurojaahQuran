@@ -10,7 +10,7 @@ button{width:100%;min-height:50px;margin-top:12px;border:0;border-radius:99px;ba
 button:focus-visible{outline:3px solid #2E9E6B;outline-offset:2px}audio{width:100%;margin-top:12px}.hasil{margin-top:10px;overflow-wrap:anywhere}.hasil b{color:#15251D}
 </style></head><body>
 <h1>Tes cek sambil rekam</h1>
-<p>Baca surah ini di setiap tes, lalu ketuk Selesai. Setelah tiga-tiganya, screenshot halaman ini.</p>
+<p>Ketuk Mulai, tunggu tulisan “Silakan baca”, baca surahnya, lalu ketuk Selesai. Setelah tiga-tiganya, screenshot halaman ini.</p>
 <p lang="ar" dir="rtl">قُلْ هُوَ اللّٰهُ اَحَدٌ ۝ اَللّٰهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُوْلَدْ ۝ وَلَمْ يَكُنْ لَّهٗ كُفُوًا اَحَدٌ</p>
 <main></main><p id="hp" class="hasil"></p>
 <script>
@@ -25,22 +25,26 @@ function listen(t) {
   if (!SR) { t.errors.push('browser tidak punya pengenal suara'); return; }
   const r = t.sr = new SR();
   let interim = '';
+  ['start', 'audiostart', 'soundstart', 'speechstart', 'nomatch', 'end'].forEach(n => r.addEventListener(n, () => t.log(n)));
   r.lang = 'ar-SA'; r.continuous = !MOBILE && !SAFARI; r.interimResults = true; r.maxAlternatives = 3;
   r.onresult = e => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       if (e.results[i].isFinal) { t.words.push(e.results[i][0].transcript.trim()); interim = ''; } else interim = e.results[i][0].transcript;
     }
+    t.interim = interim; t.log('hasil');
     t.show(`Tertangkap: ${t.words.join(' ')} ${interim}`);
   };
-  r.onerror = e => { if (!['no-speech', 'aborted'].includes(e.error)) t.errors.push(`cek: ${e.error}`); };
-  r.onend = () => { if (interim) { t.words.push(interim); interim = ''; } if (t.on && t.errors.length < 3) setTimeout(() => t.on && listen(t), 350); };
+  r.onerror = e => { t.log(`error ${e.error}`); if (!['no-speech', 'aborted'].includes(e.error)) t.errors.push(`cek: ${e.error}`); };
+  r.onend = () => { if (interim) { t.words.push(interim); interim = t.interim = ''; } if (!t.on) t.ended(); if (t.on && t.errors.length < 3) setTimeout(() => t.on && listen(t), 350); };
   try { r.start(); } catch (e) { t.errors.push(`cek: ${e.name}`); }
 }
 async function record(t) {
   try {
+    t.log('minta mikrofon');
     t.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    t.log('mikrofon rekam nyala');
     if (!t.on) { t.stream.getTracks().forEach(x => x.stop()); return; }
-    t.stream.getTracks()[0].onmute = () => t.muted = true;
+    t.stream.getTracks()[0].onmute = () => { t.muted = true; t.log('rekaman diputus HP'); };
     const m = t.recorder = new MediaRecorder(t.stream), chunks = [];
     m.ondataavailable = e => e.data.size && chunks.push(e.data);
     t.recorded = new Promise(done => { m.onstop = () => done(new Blob(chunks, { type: (m.mimeType || 'audio/webm').split(';')[0] })); });
@@ -67,15 +71,21 @@ async function start(t) {
 }
 async function finish(t) {
   t.on = false;
+  t.log('ketuk Selesai');
+  const ended = new Promise(done => { t.ended = done; });
   try { t.sr?.stop(); } catch (e) {}
   if (t.recorder?.state === 'recording') t.recorder.stop();
-  await wait(1200);
+  // Hasil terakhir di iPhone bisa datang telat: tunggu sampai pengenalnya benar-benar selesai
+  await Promise.race([ended, wait(4000)]);
+  await wait(300);
+  if (t.interim) t.words.push(t.interim);
   t.stream?.getTracks().forEach(x => x.stop());
   const words = t.words.join(' ').split(/\s+/).filter(Boolean).length;
   let text = `<b>Cek bacaan: ${words} kata tertangkap</b>`;
   if (t.mode !== 'cek') {
     const blob = await t.recorded;
-    if (!blob?.size) text += '<br><b>Rekaman: kosong</b>';
+    if (!t.stream) text += '<br><b>Rekaman: mikrofon belum diizinkan atau belum menyala</b>';
+    else if (!blob?.size) text += '<br><b>Rekaman: kosong</b>';
     else {
       const player = Object.assign(document.createElement('audio'), { controls: true, src: URL.createObjectURL(blob) });
       t.el.append(player);
@@ -87,7 +97,7 @@ async function finish(t) {
   }
   if (t.errors.length) text += `<br>Kendala: ${[...new Set(t.errors)].join(', ')}`;
   t.out.innerHTML = text;
-  t.out.append(document.createElement('br'), `Tertangkap: ${t.words.join(' ') || 'tidak ada'}`);
+  t.out.append(document.createElement('br'), `Tertangkap: ${t.words.join(' ') || 'tidak ada'}`, document.createElement('br'), `Catatan: ${t.events.join(', ')}`);
 }
 TESTS.forEach(([title, mode]) => {
   const el = document.createElement('section');
@@ -106,8 +116,10 @@ TESTS.forEach(([title, mode]) => {
     el.querySelector('audio')?.remove();
     document.querySelectorAll('button').forEach(b => { b.disabled = b !== button; });
     button.className = 'live'; button.textContent = 'Selesai';
-    out.textContent = 'Silakan baca surahnya';
-    running = { mode, el, out, words: [], errors: [], on: true, show: x => { out.textContent = x; } };
+    out.textContent = 'Tunggu mikrofon menyala…';
+    const began = Date.now();
+    running = { mode, el, out, words: [], errors: [], events: [], interim: '', on: true, ended() {}, show: x => { out.textContent = x; },
+      log(x) { if (this.events.length < 24 && !(x === 'hasil' && this.events.at(-1)?.startsWith('hasil'))) this.events.push(`${x} ${((Date.now() - began) / 1000).toFixed(1)}`); if (x === 'audiostart') out.textContent = 'Silakan baca surahnya'; } };
     await start(running);
   };
 });
