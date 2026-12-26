@@ -26,7 +26,7 @@ function lanternSvg(lit) {
 const lantern = lit => `<div class="lantern${lit ? '' : ' dim'}" aria-hidden="true">${lanternSvg(lit)}</div>`;
 const starBadge = (n, on) => `<span class="star-badge${on ? ' on' : ''}" aria-hidden="true">${STAR_SVG}<b>${n}</b></span>`;
 
-// Lencana: makin jauh targetnya, makin rumit anyaman bintangnya
+// Pencapaian: makin jauh targetnya, makin rumit anyaman bintangnya
 function carvedBadge(n, on) {
   const level = n < 7 ? 0 : n < 30 ? 1 : n < 100 ? 2 : 3;
   const line = turn => `<polygon points="${STAR_POINTS}" transform="rotate(${turn} 12 12) translate(2 2) scale(.8333)" fill="none" stroke-width=".48"/>`;
@@ -240,13 +240,13 @@ function openStreakDetail() {
     <div class="detail-sheet">
       <section><div class="detail-target"><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b>${target ? `<span>${target - streak} hari lagi</span>` : ''}</div>${target ? targetBar(streak, target) : ''}</section>
       ${lit ? '' : '<div class="detail-cta"><button class="btn-primary" onclick="startMurojaah()">Terangi dengan murojaah</button></div>'}
-      <section><h3>Lencana</h3><div class="detail-badges">${STREAK_TARGETS.map(t =>
-        `<div>${carvedBadge(t, best >= t)}<b>${t} hari</b><small>${best >= t ? 'Tercapai' : 'Belum'}</small></div>`).join('')}</div></section>
       <section class="detail-how"><h3>Cara menambah streak</h3><p>Baca minimal 1 ayat dari hafalan setiap hari, lewat salah satu ini:</p>
         <ul><li><b>Murojaah</b><span>1 ayat selesai dibaca</span></li><li><b>Hafalanku</b><span>1 setoran tersimpan</span></li><li><b>Sambung Ayat</b><span>1 soal dijawab</span></li></ul>
         <p>Streak mulai lagi dari 0 kalau satu hari penuh terlewat.</p></section>
       <section id="detail-calendar">${detailCalendar()}</section>
       <div class="detail-stats"><div><b>${activeThisMonth} hari</b><span>Aktif di bulan ini</span></div><div><b>${best} hari</b><span>Streak terpanjang</span></div></div>
+      <section><h3>Pencapaian</h3><div class="detail-badges">${STREAK_TARGETS.map(t =>
+        `<div>${carvedBadge(t, best >= t)}<b>${t} hari</b><small>${best >= t ? 'Tercapai' : 'Belum'}</small></div>`).join('')}</div></section>
     </div>`;
   openStreakScreen(el);
   el.scrollTop = 0;
