@@ -382,14 +382,32 @@
 @media (max-width: 350px) { .circle-people > div { gap: 8px; } .nudge-btn { padding: 0 10px; font-size: 13px; } }
 .nudge-btn.soft { background: #E3F5E9; color: var(--accent); }
 .nudge-sent { flex: none; font-size: 13px; font-style: normal; font-weight: 600; color: var(--muted); }
-.nudge-inbox > div { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
-.nudge-inbox b { display: block; font-size: 15px; letter-spacing: -.2px; }
-.nudge-inbox .text-btn { margin: 6px 0 -8px; font-family: var(--font); }
-.nudge-inbox small { font-size: 13px; color: var(--muted); }
-.push-offer > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 14px; }
-.nudge-texts { display: grid; gap: 8px; margin-top: 14px; }
-.nudge-texts button { min-height: 52px; padding: 10px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; color: var(--text); font-size: 15px; font-weight: 600; text-align: left; }
+.nudge-cards { display: flex; gap: 10px; margin: 12px -16px 0; padding: 0 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; }
+.nudge-cards:focus-visible { outline-offset: -3px; }
+.nudge-card { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: 124px; padding: 14px 16px; border-radius: 20px; }
+.nudge-cards .nudge-card { flex: none; width: 80%; scroll-snap-align: start; }
+.nudge-cards .nudge-card:only-child { width: 100%; }
+.nudge-card.apresiasi { background: linear-gradient(160deg, #FFE08A, #F6B32F); color: #2B1C00; }
+.nudge-card.ingat { background: linear-gradient(160deg, #1B7350, #093423); color: #fff; }
+.card-star { position: absolute; z-index: -1; right: -46px; top: -52px; width: 160px; color: rgba(255,255,255,.32); }
+.nudge-card.ingat .card-star { color: rgba(255,255,255,.09); }
+.card-lantern { position: absolute; z-index: -1; right: 16px; top: 0; width: 38px; }
+.card-lantern svg { display: block; width: 100%; height: auto; }
+.nudge-card b, .nudge-card textarea { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: 800 18px/1.28 var(--font); letter-spacing: -.4px; overflow-wrap: anywhere; }
+.nudge-card b { padding-right: 46px; }
+.nudge-card b.long { font-size: 16px; }
+.nudge-card small { margin-top: 6px; font-size: 13px; font-weight: 600; }
+.nudge-card.writing { margin-top: 14px; transition: transform .45s cubic-bezier(.5,-.2,.7,.6), opacity .45s; }
+.nudge-card textarea { height: 70px; padding-right: 46px; outline: 0; resize: none; }
+.nudge-card textarea::placeholder { color: inherit; opacity: .72; }
+.nudge-card.writing textarea:focus-visible { outline: 0; }
+.nudge-card.writing:focus-within { box-shadow: inset 0 0 0 3px var(--light); }
+.nudge-card.writing.apresiasi:focus-within { box-shadow: inset 0 0 0 3px var(--accent-dark); }
+.nudge-card.sent { opacity: 0; transform: translateY(-340px) rotate(-6deg) scale(.7); }
+.nudge-texts { display: flex; gap: 8px; margin: 12px -16px 0; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+.nudge-texts button { flex: none; display: flex; align-items: center; gap: 8px; max-width: 205px; min-height: 54px; padding: 8px 15px; border: 1px solid var(--border); border-radius: 17px; background: #fff; color: var(--text); font: 600 14px/1.35 var(--font); text-align: left; }
 .nudge-texts [aria-pressed=true] { border-color: var(--accent); background: #EAF6EF; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.push-offer > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 14px; }
 .install-steps { display: grid; gap: 14px; margin: 16px 0 4px; padding: 0; list-style: none; counter-reset: step; font-size: 15px; line-height: 1.4; }
 .install-steps li { display: flex; align-items: center; gap: 12px; counter-increment: step; }
 .install-steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #E3F0E8; color: var(--accent); font-size: 14px; font-weight: 800; }

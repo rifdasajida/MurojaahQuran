@@ -103,15 +103,17 @@ function nudgeButton(m) {
   return `<button class="nudge-btn${m.read ? ' soft' : ''}" data-circle="nudge" data-to="${m.id}" aria-label="${m.read ? 'Apresiasi' : 'Ingatkan'} ${escapeHtml(m.name)}">${m.read ? 'Apresiasi' : 'Ingatkan'}</button>`;
 }
 
-// Apresiasi lebih dulu, lalu pengingat. Yang tampil 3, sisanya dibuka lewat tombol.
-const NUDGE_SHOWN = 3;
-let _allNudges = false;
+// Kartu ucapan: emas untuk apresiasi, hijau malam untuk pengingat
+const cardStar = `<svg class="card-star" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".5"><polygon points="${STAR_POINTS}"/><polygon points="${STAR_POINTS}" transform="rotate(22.5 12 12) translate(2 2) scale(.833)"/><polygon points="${STAR_POINTS}" transform="translate(4.5 4.5) scale(.625)"/></svg>`;
+const nudgeCard = (kind, content, extra = '') => `<div class="nudge-card ${kind}${extra}">${cardStar}<div class="card-lantern">${lanternSvg(kind === 'apresiasi')}</div>${content}</div>`;
+
+// Apresiasi lebih dulu, lalu pengingat. Lebih dari satu = digeser.
 function receivedNudges() {
   const list = _nudge ? [..._nudge.received].sort((a, b) => a.kind.localeCompare(b.kind)) : [];
   if (!list.length) return '';
-  const rest = list.length - NUDGE_SHOWN;
-  return `<section class="nudge-inbox"><h3>Pesan hari ini</h3>${list.slice(0, _allNudges ? list.length : NUDGE_SHOWN).map(n =>
-    `<div><span class="circle-avatar${n.kind === 'apresiasi' ? ' on' : ''}" aria-hidden="true">${escapeHtml([...n.name][0].toUpperCase())}</span><span><b>${escapeHtml(n.message)}</b><small>${n.kind === 'apresiasi' ? 'Apresiasi' : 'Pengingat'} dari ${escapeHtml(n.name)}</small></span></div>`).join('')}${rest > 0 ? `<button class="text-btn wide" data-circle="nudge-all">${_allNudges ? 'Tampilkan lebih sedikit' : `Lihat ${rest} pesan lagi`}</button>` : ''}</section>`;
+  return `<section><div class="detail-target"><h3>Pesan hari ini</h3>${list.length > 1 ? `<small>${list.length} pesan</small>` : ''}</div>
+    <div class="nudge-cards"${list.length > 1 ? ' tabindex="0" role="group" aria-label="Pesan hari ini, bisa digeser"' : ''}>${list.map(n =>
+      nudgeCard(n.kind, `<b${n.message.length > 45 ? ' class="long"' : ''}>${escapeHtml(n.message)}</b><small>${n.kind === 'apresiasi' ? 'Apresiasi' : 'Pengingat'} dari ${escapeHtml(n.name)}</small>`)).join('')}</div></section>`;
 }
 
 function pushOffer() {
@@ -134,37 +136,43 @@ function openNudgeSheet(id) {
   const member = _circle.members.find(m => m.id === id);
   const kind = nudgeKind(member), byPush = _nudge.members[id].push;
   const texts = NUDGE_TEXTS[kind], name = escapeHtml(member.name);
-  let picked = 0, typed = '';
-  const message = () => typed || texts[picked];
   openPickSheet({
     title: `${kind === 'ingat' ? 'Ingatkan' : 'Apresiasi'} ${name}`,
     note: `${name} ${kind === 'ingat' ? 'belum' : 'sudah'} murojaah hari ini. ${byPush ? 'Pesanmu muncul sebagai notifikasi di HP-nya.' : 'Notifikasinya belum menyala, jadi kirim lewat WhatsApp.'}`,
-    body: `<div class="nudge-texts" role="group" aria-label="Pilih pesan">${texts.map((t, i) => `<button data-text="${i}" aria-pressed="${!i}">${t}</button>`).join('')}</div>
-      <label class="group-title" for="nudge-own">Atau tulis sendiri</label><input class="search-box" id="nudge-own" maxlength="100" autocomplete="off" placeholder="Ketik pesanmu">`,
-    footer: byPush ? '<button class="btn-primary" data-send>Kirim</button>' : '<a class="btn-primary" data-wa target="_blank" rel="noopener">Kirim lewat WhatsApp</a>',
+    body: nudgeCard(kind, `<textarea id="nudge-message" maxlength="100" aria-label="Isi pesan" placeholder="Tulis pesanmu di sini">${texts[0]}</textarea><small>Dari ${escapeHtml(circleMe().name)} untuk ${name}</small>`, ' writing')
+      + `<div class="nudge-texts" role="group" aria-label="Pilih pesan"><button data-own>${icon('edit', 18)}Tulis sendiri</button>${texts.map((t, i) => `<button data-text="${i}">${t}</button>`).join('')}</div>`,
+    footer: byPush ? '<button class="btn-primary" data-send>Kirim kartu</button>' : '<a class="btn-primary" data-wa target="_blank" rel="noopener">Kirim lewat WhatsApp</a>',
     onClick: async (d, button) => {
-      if ('text' in d) {
-        picked = Number(d.text);
-        document.getElementById('nudge-own').value = typed = '';
-        drawChoice();
-      } else await whileBusy(button, () => sendNudge(member, kind, message()));
+      if ('send' in d) {
+        if (!needField('nudge-message', 'Tulis pesannya dulu')) return;
+        await whileBusy(button, () => sendNudge(member, kind, fieldValue('nudge-message')));
+        return;
+      }
+      box.value = 'text' in d ? texts[d.text] : '';
+      drawChoice();
+      if ('own' in d) box.focus();
     },
-    // Selama ada ketikan, itu yang dikirim. Dikosongkan = kembali ke pilihan terakhir.
-    onInput: input => { typed = input.value.trim(); drawChoice(); },
+    onInput: drawChoice,
   });
+  const box = document.getElementById('nudge-message');
   const link = document.querySelector('.pick-sheet [data-wa]');
   function drawChoice() {
-    document.querySelectorAll('.nudge-texts button').forEach((b, i) => b.setAttribute('aria-pressed', !typed && i === picked));
-    if (link) link.href = `https://wa.me/?text=${encodeURIComponent(`${message()}\n${location.origin}`)}`;
+    const picked = texts.indexOf(box.value);
+    document.querySelectorAll('.nudge-texts button').forEach((b, i) => b.setAttribute('aria-pressed', i === picked + 1));
+    if (link) link.href = `https://wa.me/?text=${encodeURIComponent(`${box.value.trim()}\n${location.origin}`)}`;
   }
   drawChoice();
-  link?.addEventListener('click', () => sendNudge(member, kind, message(), true));
+  link?.addEventListener('click', e => {
+    if (!needField('nudge-message', 'Tulis pesannya dulu')) return e.preventDefault();
+    sendNudge(member, kind, fieldValue('nudge-message'), true);
+  });
 }
 
 // Pesannya juga dicatat di aplikasi, jadi temannya tetap melihat saat membuka Murajaah
 async function sendNudge(member, kind, message, byWhatsApp = false) {
   try {
     const { recorded, pushed } = await callSender({ members: [member.id], kind, message, today: localDateStr() });
+    if (recorded && !byWhatsApp) await flyCard();
     closePickSheet();
     if (!byWhatsApp) showToast(!recorded ? `Tidak terkirim. ${member.name} baru saja murojaah atau sudah kamu kirimi` : pushed ? `Terkirim ke ${member.name}` : `${member.name} akan melihatnya saat membuka aplikasi`);
   } catch (e) {
@@ -173,6 +181,14 @@ async function sendNudge(member, kind, message, byWhatsApp = false) {
     else showToast('Belum terkirim. Cek koneksi, lalu coba lagi', 3500);
   }
   loadCircle();
+}
+
+// Kartunya terbang dulu, baru lembarnya ditutup
+async function flyCard() {
+  const card = document.querySelector('.nudge-card.writing');
+  if (!card || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  card.classList.add('sent');
+  await new Promise(done => setTimeout(done, 450));
 }
 
 function openInstallSheet() {
@@ -202,7 +218,6 @@ async function toggleAllowNudge() {
 }
 
 const nudgeActions = {
-  'nudge-all': () => { _allNudges = !_allNudges; drawCircle(); },
   nudge: button => openNudgeSheet(button.dataset.to),
   'push-on': button => whileBusy(button, turnOnPush),
   'push-how': openInstallSheet,
