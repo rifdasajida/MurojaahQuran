@@ -64,7 +64,7 @@ async function turnOnPush() {
   // Izin diminta paling awal: di iPhone harus langsung dari ketukan
   if (await Notification.requestPermission() !== 'granted') {
     showToast(Notification.permission === 'default' && /Android/i.test(navigator.userAgent)
-      ? 'Notifikasi belum diizinkan. Kalau izinnya tidak bisa muncul, tutup aplikasi yang melayang di layar, lalu coba lagi'
+      ? 'Notifikasi belum diizinkan. Kalau izinnya tidak bisa muncul, matikan dulu tombol atau aplikasi yang melayang di layar'
       : 'Notifikasi belum diizinkan. Kamu bisa mengubahnya di pengaturan browser', 5000);
     drawCircle();
     return;
