@@ -278,6 +278,8 @@
 /* ── Fokus keyboard ── */
 :is(.page-body, .pick-sheet, .night-screen) :is(.btn-primary, .btn-secondary, .btn-gold, .pill-btn):focus-visible { border-radius: 99px !important; }
 .page-body :focus-visible, .pick-sheet :focus-visible { outline: 3px solid #2F9E68; outline-offset: 2px; }
+/* Isi lembar terpangkas di tepi, jadi garis fokusnya di dalam */
+.sheet-body :focus-visible { outline-offset: -3px; }
 .page-night :focus-visible, .night-screen :focus-visible { outline: 3px solid var(--light); outline-offset: 2px; }
 .by-touch :is(button, a):focus-visible { outline: none !important; }
 .surah-open:focus-visible, .pick-row:focus-visible { outline-offset: -3px; border-radius: 14px; }
@@ -378,9 +380,18 @@
 .circle-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #E3F0E8; color: var(--accent); font-size: 16px; font-weight: 800; }
 .circle-avatar.on { background: #FFCF5C; color: #3B2900; }
 .circle-avatar.paused { background: #EEF1EF; color: #5F7368; }
-.circle-note { margin: 0 auto 12px; padding: 0 28px; font-size: 13px; line-height: 1.5; text-align: center; color: var(--muted); text-wrap: balance; }
 .detail-sheet .circle-how { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.circle-how li { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.45; }
+.circle-how li { display: flex; align-items: center; gap: 12px; }
+:is(.circle-how, .circle-rule) b { display: block; font-size: 15px; letter-spacing: -.2px; }
+:is(.circle-how, .circle-rule) small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.circle-rule { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.circle-rule > div { display: flex; flex-wrap: wrap; flex: none; max-width: 110px; }
+.circle-rule svg { width: 22px; height: 33px; }
+.detail-sheet .circle-privacy { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.circle-privacy > div + div { padding-left: 16px; border-left: 1px solid var(--rule); }
+.circle-privacy i { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: 50%; background: #E3F0E8; color: var(--accent); }
+.circle-privacy h3 { font-size: 15px; }
+.circle-privacy ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; color: var(--muted); }
 .circle-how svg { flex: none; width: 34px; height: 42px; }
 
 .circle-card { padding: 16px; border-radius: 20px; background: #fff; box-shadow: var(--card-shadow); overflow: hidden; }
@@ -421,7 +432,6 @@
 .sheet-body label.group-title { display: block; padding-bottom: 0; }
 .sheet-card > a.btn-primary { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .sheet-card > .btn-primary + .btn-secondary { margin-top: 8px; }
-.name-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .invite-card { margin-top: 12px; padding-bottom: 16px; border-radius: 20px; overflow: hidden; background: linear-gradient(var(--night-1), var(--night-3)); color: #fff; text-align: center; }
 .invite-card p { padding: 12px 20px 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
 .invite-card strong { display: block; margin-top: 8px; font-size: 26px; letter-spacing: 4px; color: var(--light); }

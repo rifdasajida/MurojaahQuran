@@ -109,12 +109,23 @@ function circleMessage() {
   if (!me.paused && !me.read && left === 1) return 'Kalau kamu murojaah, hari ini langsung tercatat.';
   return left ? `${left} orang lagi supaya hari ini tercatat.` : '';
 }
-const circlePrivacy = '<p class="circle-note">Teman hanya melihat namamu, sudah murojaah atau belum hari ini, dan sedang jeda atau tidak. Surah, rekaman, dan hasil cek tetap milikmu.</p>';
+// Berapa anggota yang boleh terlewat dalam sehari. Sama dengan private.missing_reads di server
+const maySkip = total => total <= 2 ? 0 : total <= 5 ? 1 : 2;
+function circleRule(total) {
+  if (!total) return '';
+  const skip = maySkip(total);
+  return `<div class="circle-rule"><div aria-hidden="true">${Array.from({ length: total }, (_, i) => smallLantern(i < total - skip)).join('')}</div>
+    <span><b>${skip ? `Boleh terlewat ${skip} orang` : 'Semua perlu murojaah'}</b><small>Yang jeda tidak dihitung</small></span></div>`;
+}
+const circlePrivacy = `<section class="circle-privacy">${[
+  ['show', 'Teman bisa lihat', ['Namamu', 'Sudah atau belum', 'Sedang jeda']],
+  ['hide', 'Cuma kamu', ['Surah', 'Rekaman', 'Hasil cek']],
+].map(([name, title, items]) => `<div><i>${icon(name, 20)}</i><h3>${title}</h3><ul>${items.map(t => `<li>${t}</li>`).join('')}</ul></div>`).join('')}</section>`;
 const circleHow = () => `<section><ul class="circle-how">${[
-  [true, 'Lenteramu menyala setelah kamu membaca minimal 1 ayat dari hafalan.'],
-  [true, 'Kalau hampir semua menyala, streak bareng bertambah. Satu orang boleh terlewat, atau dua kalau lingkarannya berisi 6 orang atau lebih.'],
-  [false, 'Lagi haid, sakit, atau safar? Pakai Jeda, supaya streak bareng tetap aman.'],
-].map(([lit, text]) => `<li>${smallLantern(lit)}<span>${text}</span></li>`).join('')}</ul></section>`;
+  [true, 'Baca 1 ayat hafalan', 'Lenteramu menyala'],
+  [true, 'Jaga bareng', 'Bertiga boleh 1 terlewat, berenam boleh 2'],
+  [false, 'Jeda kalau berhalangan', 'Haid, sakit, atau safar tetap aman'],
+].map(([lit, title, text]) => `<li>${smallLantern(lit)}<span><b>${title}</b><small>${text}</small></span></li>`).join('')}</ul></section>`;
 
 // ── Beranda ──
 function renderCircleCard() {
@@ -178,9 +189,8 @@ function circleTabParts() {
       : me.read ? '' : buttons(button('start', 'Nyalakan lenteramu'))}
     ${!streak && longest && !todayDone ? `<section><h3>Kemarin terlewat, tidak apa-apa</h3><p>Streak bareng mulai lagi hari ini. Yang terpanjang tetap tersimpan: ${longest} hari.</p></section>` : ''}
     <section class="circle-people">${people}</section>
-    <section><div class="detail-target"><h3>Minggu ini</h3><small>Hari yang tercatat bareng</small></div>${weekRow(_circle.days, 'tercatat bareng')}</section>
-    ${buttons(_circle.members.length < CIRCLE_MAX ? button('invite', 'Ajak teman lain', 'secondary') : '', manage)}
-    <p class="circle-note">${total <= 2 ? 'Hari tercatat kalau semua murojaah.' : `Hari tercatat walau ${total <= 5 ? 'satu' : 'dua'} orang terlewat.`} Yang sedang jeda tidak dihitung.</p>${circlePrivacy}`];
+    <section><div class="detail-target"><h3>Minggu ini</h3><small>Hari yang tercatat bareng</small></div>${weekRow(_circle.days, 'tercatat bareng')}${circleRule(total)}</section>
+    ${buttons(_circle.members.length < CIRCLE_MAX ? button('invite', 'Ajak teman lain', 'secondary') : '', manage)}`];
 }
 function renderCircleTab() {
   const el = document.getElementById('streak-detail');
@@ -223,11 +233,9 @@ function openCreateSheet() {
   openPickSheet({
     title: 'Buat lingkaran', note: `Untuk teman dekat, paling banyak ${CIRCLE_MAX} orang.`,
     body: `${circleField('circle-name', 'Nama lingkaran', '', 24, 'placeholder="Contoh: Halaqah Subuh"')}
-      <div class="name-ideas">${['Halaqah Subuh', 'Keluarga', 'Teman kajian'].map(n => `<button class="pill-btn" data-idea="${n}">${n}</button>`).join('')}</div>
       ${circleField('circle-my-name', 'Namamu di lingkaran', myFirstName(), 20)}`,
     footer: '<button class="btn-primary" data-create>Lanjut ajak teman</button>',
     onClick: async (d, button) => {
-      if (d.idea) { document.getElementById('circle-name').value = d.idea; return; }
       if (!needField('circle-name', 'Isi nama lingkaran dulu') || !needField('circle-my-name', 'Isi namamu dulu')) return;
       if (await whileBusy(button, () => changeCircle('circle_create', { p_name: fieldValue('circle-name'), p_member_name: fieldValue('circle-my-name') }))) {
         openInviteSheet();
