@@ -2,8 +2,9 @@
 //  HALAMAN ULANG AUDIO: atur surah dan ayat, lalu putar berulang di layar malam
 // ════════════════════════════════════════════════════════════
 const AUDIO_QUICK_REPEATS = [1, 3, 5, 10, 20];
-const audioSet = { surah: parseInt(localStorage.getItem('murajaah_last_audio_surah')) || 1, from: 1, to: 5, repeat: 3 };
-audioSet.to = Math.min(5, surahLength(audioSet.surah));
+const AUDIO_LAST_KEY = 'murajaah_last_play'; // { surah, from, to, repeat }, disimpan saat diputar
+const audioSet = { surah: 1, from: 1, to: 5, repeat: 3 };
+let audioTouched = false; // sudah diatur atau diputar sejak halaman dimuat, jadi pilihannya jangan diganti
 let audioPlay = null; // saat pemutar terbuka: { ayah, round, state: 'playing' | 'paused' | 'done' | 'error' }
 // Satu pemutar dipakai terus: di iPhone, pemutar baru tidak boleh bunyi tanpa ketukan
 const audioEl = new Audio();
@@ -11,11 +12,33 @@ const audioEl = new Audio();
 function getAudioUrl(s, a) { return `https://everyayah.com/data/Alafasy_128kbps/${String(s).padStart(3, '0')}${String(a).padStart(3, '0')}.mp3`; }
 const audioRangeText = () => audioSet.from === audioSet.to ? `ayat ${audioSet.from}` : `ayat ${audioSet.from} sampai ${audioSet.to}`;
 
+// ── Pilihan awal: terakhir diputar, lalu hafalan yang sedang berjalan, lalu Al-Fatihah ──
+function lastPlayed() {
+  try {
+    const p = JSON.parse(localStorage.getItem(AUDIO_LAST_KEY));
+    return p && p.from >= 1 && p.from <= p.to && p.to <= surahLength(p.surah) ? p : null;
+  } catch (e) { return null; }
+}
+function learningAudio() {
+  const latest = h => h.recordings.at(-1)?.date || h.addedAt;
+  const data = getHafalankuData().sort((a, b) => latest(b).localeCompare(latest(a)));
+  const learning = data.filter(h => !isComplete(h)), last = +localStorage.getItem('murajaah_hafal_terakhir');
+  const entry = learning.find(h => h.surahNum === last) || learning[0] || data[0];
+  if (!entry) return null;
+  const surah = entry.surahNum, saved = learnProgress(surah), from = saved?.from || firstUnlearned(surah); // hafal.js
+  return { surah, from, to: saved?.to || Math.min(from + 4, surahLength(surah)) };
+}
+// Dipanggil navTo setiap halaman ini dibuka
+function showAudioPage() {
+  if (!audioTouched) Object.assign(audioSet, { surah: 1, from: 1, to: 5 }, lastPlayed() || learningAudio());
+  renderAudioPage();
+}
+
 // ── Halaman pengaturan ──
 function renderAudioPage() {
   const { surah, from, to, repeat } = audioSet, total = surahLength(surah);
   const ayahInput = (field, value, label) => `<input type="number" inputmode="numeric" min="1" max="${total}" value="${value}" data-field="${field}" aria-label="${label}">`;
-  redraw(document.getElementById('audio-root'), `<div class="page-night"><h2>Ulang Audio</h2><p class="page-note">Putar ayat berulang supaya lebih hafal.</p></div>
+  redraw(document.getElementById('audio-root'), `<div class="page-night"><h2>Ulang Audio</h2><p class="page-note">Putar ayat yang sedang kamu hafalkan berulang kali.</p></div>
     <div class="page-sheet"><div class="soft-card audio-form">
       <button data-pick-surah aria-label="Surah ${surahName(surah)}. Ganti"><span>Surah</span><b>${surah}. ${surahName(surah)}</b>${icon('next', 18)}</button>
       <div><span>Ayat<small>Total ${total}</small></span>${ayahInput('from', from, 'Dari ayat')}<em>sampai</em>${ayahInput('to', to, 'Sampai ayat')}</div>
@@ -28,6 +51,7 @@ function renderAudioPage() {
 }
 
 function setAudioField(field, raw) {
+  audioTouched = true;
   const max = field === 'repeat' ? 99 : surahLength(audioSet.surah);
   audioSet[field] = Math.min(max, Math.max(1, parseInt(raw) || 1));
   if (field === 'from' && audioSet.to < audioSet.from) audioSet.to = audioSet.from;
@@ -35,8 +59,8 @@ function setAudioField(field, raw) {
   renderAudioPage();
 }
 function setAudioSurah(n) {
+  audioTouched = true;
   audioSet.surah = n;
-  localStorage.setItem('murajaah_last_audio_surah', n);
   if (audioSet.from > surahLength(n)) audioSet.from = 1;
   audioSet.to = Math.min(audioSet.to, surahLength(n));
   renderAudioPage();
@@ -56,6 +80,8 @@ audioRoot.addEventListener('click', e => {
 // ── Pemutar ──
 // Rentang ayat diputar utuh sampai akhir, lalu diulang dari awal
 function openAudioPlayer() {
+  audioTouched = true;
+  localStorage.setItem(AUDIO_LAST_KEY, JSON.stringify(audioSet));
   openNightScreen('audio-player', () => {
     audioEl.pause();
     audioPlay = null;

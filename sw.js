@@ -14,7 +14,7 @@ self.addEventListener('push', e => {
     const earlier = shown.flatMap(n => n.data?.messages || []).filter(m => m.from !== data.from);
     const messages = known ? [{ from: data.from, text: data.text }, ...earlier] : [];
     const others = messages.length - 1;
-    await self.registration.showNotification(known ? `${data.from}${others ? ` dan ${others} teman lain` : ''} ${ACTIONS[data.kind]}` : 'Murajaah', {
+    await self.registration.showNotification(known ? `${data.from}${others ? ` dan ${others} teman lain` : ''} ${ACTIONS[data.kind]}` : 'SmartMurojaah', {
       body: !known ? 'Ada pesan dari temanmu' : others ? messages.slice(0, 4).map(m => `${m.from}: ${m.text}`).join('\n') : data.text,
       tag: known ? data.kind : 'lain',
       data: { messages },

@@ -43,6 +43,7 @@ const nextLearnAyah = surah => learnProgress(surah)?.ayah || firstUnlearned(sura
 function openLearning(surah) {
   const detail = hkDetailSurah === surah, from = firstUnlearned(surah), saved = learnProgress(surah);
   if (!saved) rememberLearning(surah);
+  localStorage.setItem('murajaah_hafal_terakhir', surah); // pilihan awal di Ulang Audio
   learn = { surah, detail, from, to: from, ayah: from, resume: 'dengar', ...(saved && { ...saved, resume: saved.step, saved: true }), step: 'pilih', times: 0, peek: new Set(), read: new Set() };
   openNightScreen('hafal-session', learningClosed);
   loadLearning();

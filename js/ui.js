@@ -50,8 +50,6 @@ function relativeDay(date) {
   const n = daysSince(date);
   return n < 1 ? 'hari ini' : n === 1 ? 'kemarin' : `${n} hari lalu`;
 }
-// Ayat yang tadi keliru di Murojaah dan belum diulang dengan lancar
-const weakAyahs = entry => (entry.weak || []).filter(n => entry.checkedAyahs.includes(n));
 // Yang paling lama belum diulang di depan
 const reviewOrder = list => [...list].sort((a, b) => (a.lastReviewed || '').localeCompare(b.lastReviewed || ''));
 

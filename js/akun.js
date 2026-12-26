@@ -186,7 +186,7 @@ async function downloadRecordings() {
       used.add(name);
       files.push({ name, bytes: new Uint8Array(await audio.arrayBuffer()) });
     }
-    _zipLink = { url: URL.createObjectURL(zipBlob(files)), name: `Rekaman Murajaah ${localDateStr()}.zip` };
+    _zipLink = { url: URL.createObjectURL(zipBlob(files)), name: `Rekaman SmartMurojaah ${localDateStr()}.zip` };
     drawDownload('');
     document.querySelector('#akun-root [data-download-area] a')?.click(); // kalau diblokir browser, tombolnya tetap ada
   } catch (e) {
@@ -245,7 +245,7 @@ function drawCover(state, filesRemoved = false) {
     failed: () => message(`<div class="cover-mark bad">${icon('alert', 34)}</div>`, 'Akunmu belum terhapus',
       filesRemoved ? 'Sebagian rekaman mungkin sudah terhapus. Coba lagi untuk menyelesaikannya.' : 'Datamu masih utuh. Cek koneksi, lalu coba lagi.')
       + `<div class="cover-actions"><button class="btn-primary btn-delete" data-retry>Coba lagi</button><button class="btn-secondary" data-leave>Kembali ke akun</button></div>`,
-    done: () => message(`<div class="cover-mark">${icon('check', 34)}</div>`, 'Akunmu sudah dihapus', 'Hafalan, rekaman, dan streakmu juga sudah dihapus. Terima kasih sudah murajaah di sini.')
+    done: () => message(`<div class="cover-mark">${icon('check', 34)}</div>`, 'Akunmu sudah dihapus', 'Hafalan, rekaman, dan streakmu juga sudah dihapus. Terima kasih sudah murojaah di sini.')
       + `<div class="cover-actions"><button class="btn-primary" data-home>Ke Beranda</button></div>`,
   }[state]();
   cover.classList.add('open');

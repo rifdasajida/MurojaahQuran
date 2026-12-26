@@ -185,7 +185,7 @@ function openWhatsAppCheck(member, kind, message, href) {
   });
 }
 
-// Pesannya juga dicatat di aplikasi, jadi temannya tetap melihat saat membuka Murajaah
+// Pesannya juga dicatat di aplikasi, jadi temannya tetap melihat saat membuka aplikasinya
 async function sendNudge(member, kind, message, byWhatsApp = false) {
   try {
     const { recorded, pushed } = await callSender({ members: [member.id], kind, message, today: localDateStr() });
@@ -211,7 +211,7 @@ async function flyCard() {
 function openInstallSheet() {
   openPickSheet({
     title: 'Notifikasi di iPhone', note: 'iPhone hanya mengizinkan notifikasi dari ikon di Layar Utama.',
-    body: `<ol class="install-steps"><li><span>Ketuk tombol <b>Bagikan</b> di browser</span></li><li><span>Pilih <b>Tambah ke Layar Utama</b></span></li><li><span>Buka Murajaah dari ikonnya, lalu masuk lagi</span></li><li><span>Buka tab Teman dan ketuk <b>Nyalakan</b></span></li></ol>`,
+    body: `<ol class="install-steps"><li><span>Ketuk tombol <b>Bagikan</b> di browser</span></li><li><span>Pilih <b>Tambah ke Layar Utama</b></span></li><li><span>Buka SmartMurojaah dari ikonnya, lalu masuk lagi</span></li><li><span>Buka tab Teman dan ketuk <b>Nyalakan</b></span></li></ol>`,
     footer: '<button class="btn-primary" data-ok>Mengerti</button>',
     onClick: closePickSheet,
   });

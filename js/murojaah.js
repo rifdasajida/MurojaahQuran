@@ -9,11 +9,10 @@ const otherSurahs = () => getAllSurahList().map(s => s.num).filter(n => !memoriz
 
 // ── Halaman pilih surah ──
 function murojaahRow(n) {
-  const h = memorizedEntry(n), weak = h ? weakAyahs(h) : [];
+  const h = memorizedEntry(n);
   const note = !h ? `${surahLength(n)} ayat`
     : `${h.checkedAyahs.length} ayat dihafal. ${h.lastReviewed ? `Terakhir diulang ${relativeDay(h.lastReviewed)}` : 'Belum pernah diulang'}`;
-  return `<button class="pick-row" data-surah="${n}" aria-pressed="${n === murojaahPick.surah}"><span><b>${n}. ${surahName(n)}</b><small>${note}</small>${
-    weak.length ? `<small class="warn-text">Perlu dilatih: ayat ${ayahRanges(weak)}</small>` : ''}</span><i>${icon('check', 16)}</i></button>`;
+  return `<button class="pick-row" data-surah="${n}" aria-pressed="${n === murojaahPick.surah}"><span><b>${n}. ${surahName(n)}</b><small>${note}</small></span><i>${icon('check', 16)}</i></button>`;
 }
 const murojaahRows = () => murojaahPick.tab === 'mine' ? memorized().map(h => murojaahRow(h.surahNum)).join('')
   : otherSurahs().filter(n => matchesSearch(n, murojaahPick.query)).map(murojaahRow).join('') || noResult('Surah tidak ditemukan.');
@@ -31,7 +30,7 @@ function showMurojaahPage() {
 }
 function renderMurojaahPage() {
   const { surah, from, tab, query } = murojaahPick, h = memorizedEntry(surah);
-  redraw(document.getElementById('murojaah-root'), `<div class="page-night"><h2>Murojaah</h2><p class="page-note">Baca dari hafalan, nanti dicek kata per kata.</p>${memorized().length
+  redraw(document.getElementById('murojaah-root'), `<div class="page-night"><h2>Murojaah</h2><p class="page-note">Ulang kembali hafalanmu dengan cek otomatis.</p>${memorized().length
       ? `<div class="page-tabs" role="group" aria-label="Pilih surah dari">${[['mine', 'Hafalanku'], ['other', 'Surah lain']].map(([k, label]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${label}</button>`).join('')}</div>` : ''}</div>
     <div class="page-sheet">${tab === 'other' ? searchBox(query) : ''}<div data-list>${murojaahRows()}</div></div>
     <div class="dock"><div class="dock-info"><p role="status"><b>${surahName(surah)}</b><span>${h ? `${h.checkedAyahs.length} ayat dihafal` : `${surahLength(surah)} ayat`}</span></p>
@@ -246,11 +245,11 @@ function retryFoot() {
     <div class="button-row plain"><button class="text-btn" data-guide aria-pressed="${guidePlaying}">${icon(guidePlaying ? 'stop' : 'sound', 18)}${guidePlaying ? 'Berhenti' : 'Dengar ayat'}</button><button class="text-btn" data-skip>${icon('skip', 18)}Lewati ayat</button></div></div>`;
 }
 function doneFoot() {
-  const { read, wrong, skipped, fluent } = readingResult(), total = murojaah.ayahs.length - murojaah.start;
+  const { read, skipped, fluent } = readingResult(), total = murojaah.ayahs.length - murojaah.start;
   const unsure = allWords.some(w => w.el.className === 'w unsure');
-  const line = (label, value, warn) => `<li><span>${label}</span><b${warn ? ' class="warn-text"' : ''}>${value}</b></li>`;
+  const line = (label, value) => `<li><span>${label}</span><b>${value}</b></li>`;
   return `<div class="result-sheet"><div class="result-head" role="status"><i>${icon('check', 24)}</i><div><b>${read.length ? 'Selesai mengulang' : 'Semua ayat dilewati'}</b><small>${surahName(murojaah.surah)}, ayat ${ayahRanges(murojaah.ayahs.slice(murojaah.start))}</small></div></div>
-    <ul class="summary">${line('Lancar', `${fluent.length} dari ${total} ayat`)}${wrong.length ? line('Perlu dilatih', `Ayat ${ayahRanges(wrong)}`, true) : ''}${skipped.length ? line('Dilewati', `Ayat ${ayahRanges(skipped)}`) : ''}</ul>
+    <ul class="summary">${line('Lancar', `${fluent.length} dari ${total} ayat`)}${skipped.length ? line('Dilewati', `Ayat ${ayahRanges(skipped)}`) : ''}</ul>
     ${unsure ? '<p class="page-note">Kata berwarna kuning kurang jelas terdengar. Cek lagi, ya.</p>' : ''}
     <div class="button-row wide-right"><button class="btn-secondary" data-restart>Ulangi</button><button class="btn-primary" data-close>Selesai</button></div></div>`;
 }
