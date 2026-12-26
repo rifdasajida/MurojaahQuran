@@ -74,6 +74,12 @@ function hideFinish(root) {
 const ayahNotes = list => list.length < 7 ? list.join(', ') : `${list.slice(0, 5).join(', ')} dan ${list.length - 5} lainnya`;
 const nameNoBreak = n => surahName(n).replace(/-/g, '\u2011').replace(/ /g, '\u00A0');
 
+// Tombol kedua kalau bacaannya lancar: satu bagian dari ayat yang barusan dibaca (tadabbur.js)
+function tadabburOffer(root, surah, ayahs) {
+  const passage = nextPassage(surah, ayahs);
+  return passage ? [[passageButton(passage), () => openTadabbur(root, passage, { doneLabel: finishLabel() })]] : [];
+}
+
 // ── Sesudah murojaah ──
 function murojaahFinish() {
   const { read, wrong, skipped } = readingResult(), { surah, start } = murojaah, root = document.getElementById('murojaah-session');
@@ -90,7 +96,7 @@ function murojaahFinish() {
     onNote: wrong.length ? seeNotes : null,
     buttons: wrong.length
       ? [[`Ulangi ayat ${wrong[0]}`, () => { hideFinish(root); repeatAyah(murojaah.ayahs.indexOf(wrong[0])); }], ['Selesai dulu', closeLayer]]
-      : [[finishLabel(), closeLayer]],
+      : [[finishLabel(), closeLayer], ...tadabburOffer(root, surah, read)],
   });
 }
 
@@ -109,7 +115,7 @@ function setoranFinish({ surah, from, to, before, extra }) {
       : done ? { title: `Masyaa Allah, kamu hafal surah ${nameNoBreak(surah)}`, note: `${total} ayat${since}`, party: true }
       : { title: `${added} ayat masuk hafalanmu`, note: total - now > 20 ? `${now} ayat ${surahName(surah)} sudah kamu hafal` : `${surahName(surah)} tinggal ${total - now} ayat lagi` }),
     extra,
-    buttons: done ? [[finishLabel(), closeLayer]] : [[`Lanjut ayat ${firstUnlearned(surah)}`, () => learnAgain(surah)], ['Selesai dulu', closeLayer]],
+    buttons: done ? [[finishLabel(), closeLayer], ...tadabburOffer(learnRoot, surah, h.checkedAyahs)] : [[`Lanjut ayat ${firstUnlearned(surah)}`, () => learnAgain(surah)], ['Selesai dulu', closeLayer]],
   });
 }
 

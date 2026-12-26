@@ -376,7 +376,7 @@ function showConfirm(opts = {}) {
 // ════════════════════════════════════════════════════════════
 // Hapus data milik user dari perangkat ini (logout / ganti akun)
 function clearLocalUserData() {
-  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_menghafal', 'murajaah_hafal_terakhir', 'murajaah_last_play', 'murajaah_logged_in_marker']
+  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_menghafal', 'murajaah_hafal_terakhir', 'murajaah_last_play', 'murajaah_sambung_terpanjang', 'murajaah_tadabbur', 'murajaah_tadabbur_draf', 'murajaah_logged_in_marker']
     .forEach(k => localStorage.removeItem(k));
 }
 
@@ -2425,10 +2425,14 @@ function mergeHafalanku(cloudData, localData) {
     if (!cloud) { merged.set(local.surahNum, local); return; }
     const recs = new Map((cloud.recordings || []).map(r => [recKey(r), r]));
     (local.recordings || []).forEach(r => recs.set(recKey(r), r));
+    // Catatan tadabbur: semuanya disimpan, yang diubah di dua perangkat dipakai versi terakhirnya
+    const notes = new Map();
+    [...(cloud.notes || []), ...(local.notes || [])].forEach(n => { if ((n.edited || 0) >= (notes.get(n.id)?.edited || 0)) notes.set(n.id, n); });
     // Catatan ulangan (kapan dan ayat mana yang keliru) ikut perangkat yang terakhir dipakai mengulang
     const reviewed = (cloud.lastReviewed || '') > (local.lastReviewed || '') ? cloud : local;
     merged.set(local.surahNum, {
       ...cloud, ...local, lastReviewed: reviewed.lastReviewed, weak: reviewed.weak, round: reviewed.round,
+      ...(notes.size && { notes: [...notes.values()] }),
       recordings: [...recs.values()],
       checkedAyahs: [...new Set([...(cloud.checkedAyahs || []), ...(local.checkedAyahs || [])])].sort((a, b) => a - b)
     });
@@ -2563,7 +2567,7 @@ async function removeHafalanSurah(surahNum) {
   const name = meta ? meta.name : `Surah ${surahNum}`;
   const ok = await showConfirm({
     title: 'Hapus dari Hafalanku?',
-    message: `${surahNum}. ${name} akan dihapus dari daftar hafalan. Semua progress dan rekaman setoran surah ini juga akan terhapus.`,
+    message: `${surahNum}. ${name} akan dihapus dari daftar hafalan. Semua progress, rekaman setoran, dan catatan tadabbur surah ini juga akan terhapus.`,
     confirmText: 'Hapus',
     cancelText: 'Batal',
     danger: true,

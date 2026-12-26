@@ -89,6 +89,7 @@ function hafalanDetailHtml(h) {
       <p class="page-note">${h.lastReviewed ? `Terakhir diulang ${relativeDay(h.lastReviewed)}` : done ? 'Belum pernah diulang' : 'Setor ayat pertama untuk mulai'}</p></div>
     <div class="page-sheet"><div class="section-head"><h3>Ayat yang hafal</h3><span>${complete ? 'Semua ayat' : done ? `Belum: ${ayahRanges(missing)}` : 'Belum ada'}</span></div>
       ${ayahGrid(h)}
+      ${noteSection(h)}
       ${recordingList(h)}<button class="text-btn danger wide" data-remove>Hapus surah dari Hafalanku</button></div>
     <div class="dock"><div class="button-row single">${complete
       ? `<button class="btn-primary" data-review="${n}">${icon('mic', 18)}Murojaah Hafalan</button>`
@@ -179,6 +180,7 @@ document.getElementById('hafalanku-root').addEventListener('click', e => {
   else if ('login' in d) openAuthModal();
   else if (d.record) openLearning(+d.record); // hafal.js
   else if (d.review) reviewSurah(+d.review); // murojaah.js
+  else if (d.tadabbur) { const [from, to] = d.tadabbur.split('-').map(Number); openTadabburPage({ surah: hkDetailSurah, from, to }); } // tadabbur.js
   else if (d.play) toggleRecordingPlay(button);
   else if (d.edit) openEditSetoranModal(hkDetailSurah, +d.edit);
   else if (d.delete) confirmDeleteSetoran(hkDetailSurah, +d.delete);
