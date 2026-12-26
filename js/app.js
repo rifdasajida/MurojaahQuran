@@ -1773,7 +1773,9 @@ function celebrateReading(){
 function speechErrorText(code){
   const ios=/iPhone|iPad|iPod/i.test(navigator.userAgent);
   switch(code){
-    case 'not-allowed': return 'Izinkan akses mikrofon di browser, lalu coba lagi.';
+    case 'not-allowed': return /Android/i.test(navigator.userAgent)
+      ? 'Izinkan akses mikrofon, lalu coba lagi. Kalau izinnya tidak bisa muncul, matikan dulu tombol atau aplikasi yang melayang di layar.'
+      : 'Izinkan akses mikrofon di browser, lalu coba lagi.';
     case 'service-not-allowed': return ios
       ? 'Pengenalan suara mati. Aktifkan Dikte di Pengaturan → Umum → Papan Ketik, lalu buka lewat Safari.'
       : 'Browser ini tidak mengizinkan pengenalan suara. Coba pakai Chrome atau Safari.';

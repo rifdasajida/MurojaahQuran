@@ -52,11 +52,12 @@ export async function vapid(endpoint, keys) {
   return `vapid t=${unsigned}.${toB64(sign)}, k=${keys.publicKey}`;
 }
 
+// Prioritas tinggi: dengan 'normal', Android yang sedang hemat baterai boleh menundanya
 async function push(device, payload, keys) {
   const own = await crypto.subtle.generateKey(EC, true, ['deriveBits']);
   return fetch(device.endpoint, {
     method: 'POST',
-    headers: { Authorization: await vapid(device.endpoint, keys), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(TTL), Urgency: 'normal' },
+    headers: { Authorization: await vapid(device.endpoint, keys), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(TTL), Urgency: 'high' },
     body: await encrypt(device, JSON.stringify(payload), own, crypto.getRandomValues(new Uint8Array(16))),
     redirect: 'error',
     signal: AbortSignal.timeout(10000),

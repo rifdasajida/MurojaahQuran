@@ -1,6 +1,6 @@
 // ════════════════════════════════════════════════════════════
 //  INGATKAN & APRESIASI, plus notifikasi push
-//  Teman yang notifikasinya aktif dikirimi push. Yang belum, lewat WhatsApp.
+//  Pengirim memilih: lewat aplikasi (push kalau notifikasi temannya menyala) atau WhatsApp.
 //  Server: supabase/pengingat.sql dan supabase/functions/pengingat
 // ════════════════════════════════════════════════════════════
 // Pilihan pesan siap pakai. Pengirim juga bisa mengetik sendiri.
@@ -63,7 +63,9 @@ async function refreshPush() {
 async function turnOnPush() {
   // Izin diminta paling awal: di iPhone harus langsung dari ketukan
   if (await Notification.requestPermission() !== 'granted') {
-    showToast('Notifikasi belum diizinkan. Kamu bisa mengubahnya di pengaturan browser', 4000);
+    showToast(Notification.permission === 'default' && /Android/i.test(navigator.userAgent)
+      ? 'Notifikasi belum diizinkan. Kalau izinnya tidak bisa muncul, matikan dulu tombol atau aplikasi yang melayang di layar'
+      : 'Notifikasi belum diizinkan. Kamu bisa mengubahnya di pengaturan browser', 5000);
     drawCircle();
     return;
   }
@@ -138,10 +140,10 @@ function openNudgeSheet(id) {
   const texts = NUDGE_TEXTS[kind], name = escapeHtml(member.name);
   openPickSheet({
     title: `${kind === 'ingat' ? 'Ingatkan' : 'Apresiasi'} ${name}`,
-    note: `${name} ${kind === 'ingat' ? 'belum' : 'sudah'} murojaah hari ini. ${byPush ? 'Pesanmu muncul sebagai notifikasi di HP-nya.' : 'Notifikasinya belum menyala, jadi kirim lewat WhatsApp.'}`,
+    note: `${name} ${kind === 'ingat' ? 'belum' : 'sudah'} murojaah hari ini. ${byPush ? 'Pesanmu muncul sebagai notifikasi di HP-nya.' : 'Notifikasinya mati, jadi pesan baru terlihat saat aplikasinya dibuka.'}`,
     body: nudgeCard(kind, `<textarea id="nudge-message" maxlength="100" aria-label="Isi pesan" placeholder="Tulis pesanmu di sini">${texts[0]}</textarea><small>Dari ${escapeHtml(circleMe().name)} untuk ${name}</small>`, ' writing')
       + `<div class="nudge-texts" role="group" aria-label="Pilih pesan"><button data-own>${icon('edit', 18)}Tulis sendiri</button>${texts.map((t, i) => `<button data-text="${i}">${t}</button>`).join('')}</div>`,
-    footer: byPush ? '<button class="btn-primary" data-send>Kirim kartu</button>' : '<a class="btn-primary" data-wa target="_blank" rel="noopener">Kirim lewat WhatsApp</a>',
+    footer: '<button class="btn-primary" data-send>Kirim</button><a class="btn-secondary" data-wa target="_blank" rel="noopener">Kirim lewat WhatsApp</a>',
     onClick: async (d, button) => {
       if ('send' in d) {
         if (!needField('nudge-message', 'Tulis pesannya dulu')) return;
@@ -159,10 +161,10 @@ function openNudgeSheet(id) {
   function drawChoice() {
     const picked = texts.indexOf(box.value);
     document.querySelectorAll('.nudge-texts button').forEach((b, i) => b.setAttribute('aria-pressed', i === picked + 1));
-    if (link) link.href = `https://wa.me/?text=${encodeURIComponent(`${box.value.trim()}\n${location.origin}`)}`;
+    link.href = `https://wa.me/?text=${encodeURIComponent(`${box.value.trim()}\n${location.origin}`)}`;
   }
   drawChoice();
-  link?.addEventListener('click', e => {
+  link.addEventListener('click', e => {
     if (!needField('nudge-message', 'Tulis pesannya dulu')) return e.preventDefault();
     // Lembarnya diganti setelah WhatsApp terbuka: tautan yang sudah hilang tidak jadi dibuka
     const message = fieldValue('nudge-message');
