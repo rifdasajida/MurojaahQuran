@@ -262,7 +262,7 @@ function stopTake(take) {
 
 function listenTake(take) {
   const r = take.rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-  let lastFinal = -1, heard = false, problem = '';
+  let lastFinal = -1, heard = false, problem = '', startedAt, retry = false;
   r.lang = 'ar-SA';
   r.continuous = !_isMobile && !_isSafari; // hasil ganda di HP dan Safari kalau terus-menerus
   r.interimResults = true;
@@ -270,12 +270,12 @@ function listenTake(take) {
   // Baru persilakan membaca setelah mikrofonnya benar-benar menyala
   const ready = () => { if (take.rec === r && take.phase === 'wait') { take.phase = 'live'; renderLearning(); } };
   r.onaudiostart = ready;
-  r.onstart = () => setTimeout(ready, 1000); // kalau browsernya tidak memberi tahu lewat audiostart
+  r.onstart = () => { startedAt = Date.now(); setTimeout(ready, 1000); }; // kalau browsernya tidak memberi tahu lewat audiostart
   r.onresult = e => {
     if (take.rec !== r || !takeOn(take)) return;
     take.phase = 'live';
     heard = true;
-    take.quiet = 0;
+    take.quiet = take.fails = 0;
     take.interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i];
@@ -284,19 +284,24 @@ function listenTake(take) {
     }
     afterHeard(take);
   };
-  r.onerror = e => { if (take.rec === r) problem = speechErrorText(e.error) || problem; };
+  r.onerror = e => {
+    if (take.rec !== r || isSilence(e, startedAt)) return;
+    take.fails = (take.fails || 0) + 1;
+    if (speechErrorText(e.error) || take.fails >= SR_MAX_FAILURES) problem = speechFailText(e); else retry = true;
+  };
   r.onend = () => {
     if (take.rec !== r || !takeOn(take)) return;
     take.rec = null;
     // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
     if (take.interim.trim()) { hearFinal(take, [take.interim]); take.interim = ''; if (afterHeard(take)) return; }
     if (problem) { endTake(take, problem); return; }
-    if (!heard) {
+    if (!heard && !retry) {
       take.quiet++;
       // Di sebagian HP, merekam membuat pengenal suaranya tidak dapat suara: cek bacaan didahulukan
       if (take.recording && take.cursor === take.first) { stopTakeRecorder(take); take.recording = null; }
       if (take.quiet >= LEARN_QUIET) { finishTake(take); return; }
     }
+    take.rounds = (take.rounds || 0) + 1; // kata pertama sesudah mikrofon menyala lagi bisa hilang
     learnTimer = setTimeout(() => { if (takeOn(take)) listenTake(take); }, _SR_RESTART_DELAY);
   };
   try { r.start(); } catch (e) { take.rec = null; endTake(take, 'Mikrofon gagal dinyalakan. Ketuk lagi untuk mencoba.'); }
@@ -325,11 +330,12 @@ function paintTake(take) {
 function judgeTake(take, tokens) {
   const { cursor, first } = take, words = learn.words, starts = new Map([[cursor, 0]]);
   if (cursor === first) tokens = stripOpening(tokens, words.slice(first, first + 2));
-  if (!tokens.length) return { score: 0, verdicts: [], end: cursor };
+  if (!tokens.length) return { score: 0, verdicts: [], end: cursor, tokens };
   for (let i = cursor - 1; i >= Math.max(first, cursor - 8); i--) starts.set(i, 0.3 + 0.03 * (cursor - i));
   const result = judgeReading(tokens, words, starts);
   // Mundur hanya untuk pengulangan yang benar
-  return result.verdicts.some(v => v.verdict === 'wrong' && v.ref < cursor) ? judgeReading(tokens, words, new Map([[cursor, 0]])) : result;
+  const best = result.verdicts.some(v => v.verdict === 'wrong' && v.ref < cursor) ? judgeReading(tokens, words, new Map([[cursor, 0]])) : result;
+  return { ...best, tokens };
 }
 // Pengenal suara memberi beberapa tebakan: ambil yang paling cocok dengan ayatnya
 function hearFinal(take, guesses) {
@@ -339,7 +345,7 @@ function hearFinal(take, guesses) {
     if (!best || result.score > best.score + 0.01) best = result;
   });
   if (!best) return;
-  best.verdicts.forEach(v => { if (v.ref < take.end) take.marks[v.ref] = v.verdict; });
+  fairVerdicts(best.verdicts, best.tokens, learn.words, take.rounds && _isMobile ? LEAD_AFTER_PAUSE : LEAD_FIRST).forEach(v => { if (v.ref < take.end) take.marks[v.ref] = v.verdict; });
   take.cursor = Math.max(take.cursor, Math.min(take.end, best.end));
   take.shown = take.cursor;
 }

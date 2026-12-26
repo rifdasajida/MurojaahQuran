@@ -215,7 +215,7 @@ function startSambungRec() {
   stopSambungRec();
   const r = sambungRec = new SR();
   const before = q.heard;
-  let final = '', interim = '', problem = '';
+  let final = '', interim = '', problem = '', startedAt;
   r.lang = 'ar-SA';
   r.continuous = false; // hasil ganda di Chrome HP kalau terus-menerus
   r.interimResults = true;
@@ -231,9 +231,10 @@ function startSambungRec() {
     renderSambungQuiz();
     if (final) setTimeout(() => { if (sambungRec === r) judgeAnswer(final, false); }, 20);
   };
+  r.onstart = () => { startedAt = Date.now(); };
   r.onerror = e => {
-    if (sambungRec !== r || e.error === 'aborted' || e.error === 'no-speech') return;
-    problem = speechErrorText(e.error) || `Suara tidak bisa ditangkap (${e.error}). Tekan mikrofon untuk coba lagi`;
+    if (sambungRec !== r || isSilence(e, startedAt)) return;
+    problem = speechFailText(e);
   };
   r.onend = () => {
     if (sambungRec !== r || final) return; // sudah dihentikan, diganti, atau sedang dinilai
