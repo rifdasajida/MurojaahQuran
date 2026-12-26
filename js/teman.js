@@ -125,9 +125,12 @@ function circleRule(total) {
     <span><b>${skip ? `Boleh terlewat ${skip} orang` : 'Semua perlu murojaah'}</b><small>Yang jeda tidak dihitung</small></span></div>`;
 }
 const circlePrivacy = `<p class="circle-privacy">${icon('info', 16)}<span>Surah dan rekamanmu tidak terlihat teman</span></p>`;
+// Dua api berdampingan, bentuknya sama dengan api di lentera
+const twoFlames = `<svg aria-hidden="true" viewBox="0 0 68 84">${[['45 70) rotate(8) scale(1.05', '#FFC83D'], ['25 76) rotate(-6) scale(1.25', '#FF9600']].map(([place, color]) =>
+  `<g transform="translate(${place}) translate(-85 -172)"><path d="${FLAME_OUTER}" fill="${color}" stroke="#fff" stroke-width="7" paint-order="stroke"/><path d="${FLAME_INNER}" fill="#FFF3C9"/></g>`).join('')}</svg>`;
 const circleHow = () => `<section><ul class="circle-how">${[
   [smallLantern(true), 'Murojaah minimal 1 ayat', 'Lenteramu menyala untuk hari itu'],
-  [friendsMark, 'Jaga streak bareng', 'Saling jaga supaya streak terus bertambah'],
+  [twoFlames, 'Jaga murojaah bareng', 'Saling jaga dalam istiqomah menjaga hafalan'],
   [smallLantern(false), 'Berhalangan? Pakai jeda', 'Haid, sakit, atau safar tidak memutus streak'],
 ].map(([mark, title, text]) => `<li>${mark}<span><b>${title}</b><small>${text}</small></span></li>`).join('')}</ul></section>`;
 
