@@ -94,15 +94,18 @@
 .hero-stat small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; font-weight: 500; color: var(--night-text); }
 .greeting-card button:focus-visible { outline: 3px solid var(--light); outline-offset: 3px; }
 
-.target-card { padding: 16px; border-radius: 20px; background: #fff; box-shadow: var(--card-shadow); }
-.target-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 0; border: 0; background: none; font-family: var(--font); color: inherit; text-align: left; cursor: pointer; }
-.target-head > span:not(.star-badge) b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
-.target-head small { font-size: 13px; color: var(--muted); }
-.target-head > svg { margin-left: auto; color: var(--muted2); }
-.target-nudge { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.45; color: var(--muted); }
-.target-nudge b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -.2px; color: var(--text); }
-.target-nudge button { flex: none; margin-left: auto; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: var(--accent); color: #fff; font: 700 14px var(--font); cursor: pointer; }
-.target-nudge button:active { background: var(--accent-h); }
+.target-card { padding: 13px 16px 15px; border-radius: 20px; background: #fff; box-shadow: var(--card-shadow); }
+.target-head { display: flex; align-items: center; gap: 9px; }
+.target-head i { width: 28px; height: 28px; color: var(--star); }
+.target-head b { flex: 1; font-size: 15px; font-weight: 700; letter-spacing: -.2px; }
+.target-head small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.target-card .target-bar { height: 6px; margin-top: 9px; }
+.target-next { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--rule); }
+.target-next span { flex: 1; min-width: 0; }
+.target-next small { display: block; font-size: 13px; color: var(--muted); }
+.target-next b { display: block; font-size: 18px; font-weight: 700; line-height: 1.3; letter-spacing: -.3px; }
+.target-next button { flex: none; min-height: 46px; padding: 0 22px; border: 0; border-radius: 99px; background: var(--accent); color: #fff; font: 700 15px var(--font); cursor: pointer; }
+.target-next button:active { background: var(--accent-h); }
 
 .cal-header { align-items: center; }
 .cal-title { font-size: 18px; letter-spacing: -.3px; }
@@ -118,7 +121,9 @@
 }
 .cal-day.today { background-color: transparent; color: var(--accent-dark); font-weight: 800; box-shadow: none; }
 .cal-day.today.has-setoran { color: #4A3200; box-shadow: none; }
-.cal-day.today::after, .detail-cal .today::after { content: ''; position: absolute; bottom: -3px; left: 50%; width: 14px; height: 3px; margin-left: -7px; border-radius: 3px; background: var(--accent); }
+/* Hari ini = lingkaran. Kalau sudah aktif, bintangnya mengecil ke dalam lingkaran. */
+.cal-day.today::after, .detail-cal .today::after { content: ''; position: absolute; inset: 0; width: 42px; height: 42px; margin: auto; border: 2.5px solid var(--accent); border-radius: 50%; }
+.cal-day.today.has-setoran, .detail-cal .on.today { background-size: 36px 36px; }
 
 .quote-card { padding: 18px 16px; background: #E6F4EC; box-shadow: none; }
 .quote-ar { font-size: 24px; color: var(--night-2); }
@@ -146,6 +151,10 @@
 #streak-done .lantern::after { content: ''; position: absolute; left: 50%; bottom: calc(100% - 1px); width: 4px; height: 50vh; margin-left: -2px; background: #C99A3A; }
 #streak-done .lantern::before { inset: 10px -70px -60px; animation: lantern-light 1s .6s both; }
 #streak-done .lantern-light { transform-origin: 85px 140px; animation: lantern-light .7s .6s both; }
+#streak-done.with-circle .lantern { width: 128px; height: 161px; }
+#streak-done.with-circle .done-num { font-size: 84px; letter-spacing: -4px; }
+#streak-done.with-circle .week-row { margin-top: 18px; }
+#streak-done.with-circle .done-message { margin-top: 14px; }
 .done-num { margin-top: 10px; font-size: 112px; line-height: .95; font-weight: 800; letter-spacing: -6px; color: var(--light); }
 .done-num > span:first-child { display: inline-block; }
 .done-unit { margin-top: 6px; font-size: 22px; font-weight: 700; letter-spacing: -.4px; }
@@ -228,7 +237,13 @@
 @media (max-width: 340px) { .greeting-name { font-size: 17px; } }
 @media (max-height: 700px) {
   .done-num { font-size: 84px; }
-  #streak-done .lantern { width: 128px; height: 160px; }
+  #streak-done .lantern { width: 116px; height: 146px; }
+  #streak-done.with-circle .done-body { padding: 6px 20px 4px; }
+  #streak-done.with-circle .lantern { width: 76px; height: 96px; }
+  #streak-done.with-circle .done-num { margin-top: 4px; font-size: 56px; letter-spacing: -2px; }
+  #streak-done.with-circle .week-row { margin-top: 10px; }
+  #streak-done.with-circle .done-message { margin-top: 8px; font-size: 14px; }
+  #streak-done.with-circle .done-circle { margin-top: 12px; padding: 10px 14px 12px; }
   .week-row { margin-top: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {

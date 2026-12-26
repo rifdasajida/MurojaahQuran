@@ -129,7 +129,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Tab' || document.querySelector('.modal-backdrop.open')) return;
   const root = document.querySelector('.pick-sheet.open') || (document.querySelector('.streak-screen.open') ? null : document.querySelector('.night-screen.open'));
   if (!root) return;
-  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter(el => el.offsetParent);
+  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter(el => el.offsetParent && !el.closest('[inert]'));
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1], inside = items.includes(document.activeElement);
   if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }

@@ -63,11 +63,12 @@ murojaahRoot.addEventListener('click', e => {
   else if ('from' in d) openFromSheet();
   else if (d.start) openMurojaah(d.start);
 });
-// Dari Hafalanku: langsung ke bacaan surah ini
-function reviewSurah(n) {
-  Object.assign(murojaahPick, { surah: n, from: 1, tab: 'mine', query: '' });
+// Dari Hafalanku atau Beranda: langsung ke bacaan surah ini
+// part = { from, to }: hanya sebagian ayatnya, dari ajakan di Beranda
+function reviewSurah(n, part) {
+  Object.assign(murojaahPick, { surah: n, from: part?.from || 1, tab: 'mine', query: '' });
   navTo('hafalan');
-  openMurojaah('uji');
+  openMurojaah('uji', part?.to);
 }
 
 // ── Layar bacaan ──
@@ -79,14 +80,14 @@ let murojaahStatus = '';
 const guideAudio = new Audio();
 let guidePlaying = false;
 
-async function openMurojaah(mode) {
+async function openMurojaah(mode, to = 0) {
   const { surah, from } = murojaahPick;
   const data = await loadDynamicSurah(surah);
   if (!data) { showToast('Surah belum bisa dimuat. Cek internetmu, lalu coba lagi.'); return; }
   if (murojaah || currentPage !== 'hafalan') return; // sudah terbuka, atau pindah halaman selagi memuat
   currentSurah = surah;
   localStorage.setItem('murajaah_last_surah', surah);
-  murojaah = { surah, from, mode };
+  murojaah = { surah, from, to, mode, round: hafalanEntry(surah)?.round || [] };
   openNightScreen('murojaah-session', closeMurojaah);
   document.getElementById('murojaah-session').innerHTML = `<div class="night-head"><button class="icon-btn" data-close aria-label="Berhenti dan kembali memilih">${icon('close')}</button><b>${surahName(surah)}</b><button class="soft-btn" data-mode></button></div>
     <div class="mushaf" id="mushafBody"></div><div id="murojaah-foot"></div>`;
@@ -115,6 +116,7 @@ function resetReading() {
 function restartMurojaah() {
   stopGuide();
   if (sessionActive) stopSession();
+  hideFinish(document.getElementById('murojaah-session'));
   if (murojaah.mistakes && !murojaah.done) saveReview();
   resetReading();
   Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), note: null, done: false, chimed: -1, resume: null });
@@ -126,14 +128,14 @@ function restartMurojaah() {
 }
 // Saat murojaah hanya ayat yang sudah dihafal, saat baca seluruh surah
 function renderMushaf() {
-  const { surah, from, mode } = murojaah, data = SURAHS[surah], body = document.getElementById('mushafBody');
+  const { surah, from, to, mode } = murojaah, data = SURAHS[surah], body = document.getElementById('mushafBody');
   const known = mode === 'uji' && memorizedEntry(surah)?.checkedAyahs;
-  const ayahs = known ? data.ayahs.filter(a => known.includes(a.n)) : data.ayahs;
-  const hidden = data.ayahs.length - ayahs.length;
+  const ayahs = known ? data.ayahs.filter(a => known.includes(a.n) && (!to || (a.n >= from && a.n <= to))) : data.ayahs;
+  const hidden = known ? data.ayahs.length - known.length : 0, part = known && ayahs.length < known.length;
   body.className = `mushaf mode-${mode}`;
   body.innerHTML = `${data.bismillah && surah !== 1 && surah !== 9 ? `<p class="bismillah" lang="ar" dir="rtl">${ayahText(SURAHS[1].ayahs[0])}</p>` : ''}${
     ayahs.map(a => `<div class="ayah-row"><i>${a.n}</i><p lang="ar" dir="rtl">${a.words.map(w => `<span class="w idle">${ayahText({ words: [w] })}</span>`).join(' ')}</p></div>`).join('')}${
-    hidden ? `<p class="page-note">${hidden} ayat lain belum kamu hafal, jadi tidak ditampilkan.</p>` : ''}`;
+    part ? `<p class="page-note">Bagian hari ini: ayat ${from} sampai ${to}.</p>` : hidden ? `<p class="page-note">${hidden} ayat lain belum kamu hafal, jadi tidak ditampilkan.</p>` : ''}`;
   allAyahs = [...body.querySelectorAll('.ayah-row')];
   const spans = [...body.querySelectorAll('.w')];
   allWords = ayahs.flatMap((a, ayahIndex) => a.words.map((word, wordIndexInAyah) =>
@@ -193,6 +195,7 @@ function onSurahComplete() {
   updateCurrentAyahHighlight();
   renderMurojaahFoot();
   document.querySelector('#murojaah-foot .btn-primary').focus({ preventScroll: true });
+  murojaahFinish(); // selesai.js
 }
 
 // Ayat yang dibaca sampai habis di sesi ini, dan yang keliru (nomor ayat)
@@ -212,8 +215,11 @@ function saveReview() {
   const { read, wrong, fluent } = readingResult();
   const weak = [...new Set([...(h.weak || []).filter(n => !fluent.includes(n)), ...wrong])].sort((a, b) => a - b);
   const finished = murojaah.done && read.length > 0;
-  if (!finished && weak.join() === (h.weak || []).join()) return;
-  h.weak = weak;
+  // round = ayat yang sudah kebagian diulang di putaran ini. Lengkap semua: mulai putaran baru.
+  const seen = new Set([...murojaah.round, ...read]);
+  const round = h.checkedAyahs.every(n => seen.has(n)) ? [] : h.checkedAyahs.filter(n => seen.has(n));
+  if (!finished && weak.join() === (h.weak || []).join() && round.join() === (h.round || []).join()) return;
+  Object.assign(h, { weak, round });
   if (finished) h.lastReviewed = localDateStr();
   saveHafalankuData(data);
 }

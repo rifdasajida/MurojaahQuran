@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════
 //  STREAK LENTERA
 //  Lentera = streak hari ini, bintang = hari aktif.
-//  Berisi: bagian atas Beranda, kartu target, layar apresiasi, dan detail streak.
+//  Berisi: bagian atas Beranda, kartu target dan ajakan hari ini, layar apresiasi, dan detail streak.
 //  Dimuat setelah app.js dan memakai data aktivitas dari sana.
 // ════════════════════════════════════════════════════════════
 const STREAK_TARGETS = [3, 7, 14, 30, 60, 100];
@@ -102,22 +102,62 @@ function renderHomeHero() {
     `<div class="hero-stats">${
       stat('openStreakDetail()', `${streak} hari streak, ${status}, lihat detail`, streak, 'Hari streak', status)}${
       stat("navTo('hafalanku')", `${h.checked} ayat dihafal, buka Hafalanku`, h.checked, 'Ayat dihafal', summary)}</div>`;
+  renderTargetCard();
 }
 
+// Kartu target, disambung satu ajakan
 function renderTargetCard() {
-  const { streak } = calcActivityStreak();
-  const target = nextTarget(streak);
-  const hour = new Date().getHours();
-  const nudge = hour < 12 ? 'Mulai hari dengan murojaah!' : hour < 17 ? 'Belum aktif hari ini' : 'Hari hampir berakhir!';
+  const { streak } = calcActivityStreak(), target = nextTarget(streak), next = todayAction();
+  const fresh = !streak && next?.kind === 'new';
   document.getElementById('target-card').innerHTML =
-    `<button class="target-head" onclick="openStreakDetail()" aria-label="${target ? `Target ${target} hari, ${target - streak} hari lagi` : 'Semua target tercapai'}, lihat detail streak">${
-      starBadge(target || STREAK_TARGETS.at(-1), !target)}<span><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b><small>${
-      target ? `${target - streak} hari lagi` : 'Masyaa Allah, istiqomahmu luar biasa'}</small></span>${strokeIcon(ICON_NEXT, 16)}</button>${
+    `<div class="target-head"><i>${STAR_SVG}</i><b>${!target ? 'Semua target tercapai' : fresh ? `Mulai target ${target} hari` : `Target ${target} hari`}</b>${target && !fresh ? `<small>${target - streak} hari lagi</small>` : ''}</div>${
       target ? targetBar(streak, target) : ''}${
-      isActiveToday() ? '' : `<div class="target-nudge"><span><b>${nudge}</b>Baca 1 ayat dari hafalan hari ini.</span><button onclick="startMurojaah()">Mulai</button></div>`}`;
+      next ? `<div class="target-next"><span><small>${next.note}</small><b>${next.title}</b></span><button onclick="startToday()">${next.label}</button></div>` : ''}`;
 }
 
+// ── Ajakan hari ini: hafalan dulu, lalu murojaah ──
+const PORTION = 10; // ayat sekali murojaah dari Beranda
+// Surah yang terakhir dihafal dan belum selesai
+function unfinishedSurah(data) {
+  const latest = h => h.recordings.at(-1)?.date || h.addedAt || '';
+  const list = data.filter(h => !isComplete(h)).sort((a, b) => latest(b).localeCompare(latest(a)));
+  const last = +localStorage.getItem('murajaah_hafal_terakhir');
+  return list.find(h => h.surahNum === last) || list[0];
+}
+// Yang paling lama tidak diulang. Yang terakhir kali ada kelirunya dianggap seminggu lebih lama.
+function surahToReview(data) {
+  const age = h => (h.lastReviewed ? daysSince(h.lastReviewed) : 1e4) + (h.weak?.length ? 7 : 0);
+  return data.filter(h => h.checkedAyahs.length).sort((a, b) => age(b) - age(a))[0];
+}
+// Surah panjang diulang per bagian: mulai dari yang terakhir keliru, atau dari yang belum kebagian (h.round)
+function reviewPortion(h) {
+  const list = [...h.checkedAyahs].sort((a, b) => a - b), done = new Set(h.round), weak = new Set(h.weak);
+  if (list.length < PORTION + 4) return { from: list[0], to: list.at(-1) };
+  const at = test => list.findIndex(test);
+  const start = Math.min(Math.max(0, at(n => weak.has(n)) >= 0 ? at(n => weak.has(n)) : at(n => !done.has(n))), list.length - PORTION);
+  const end = list.length - start - PORTION < 4 ? list.length : start + PORTION; // sisa sedikit ikut sekalian
+  return { from: list[start], to: list[end - 1] };
+}
+// null = hafalan dan murojaah hari ini sudah
+function todayAction() {
+  const data = getHafalankuData(), today = localDateStr();
+  if (!data.length) return { kind: 'new', note: 'Yuk, mulai hafalan', title: 'Pilih surah pertamamu', label: 'Mulai' };
+  const learning = unfinishedSurah(data), review = surahToReview(data);
+  const learned = data.some(h => h.recordings.some(r => (r.date || '').slice(0, 10) === today));
+  if (learning && !learned) {
+    const n = learning.surahNum, begun = learning.checkedAyahs.length || learnProgress(n);
+    return { kind: 'learn', surah: n, note: begun ? 'Yuk, lanjut hafalan' : 'Yuk, mulai hafalan', title: `${surahName(n)} ayat ${nextLearnAyah(n)}`, label: begun ? 'Lanjut' : 'Mulai' };
+  }
+  if (!review || data.some(h => h.lastReviewed?.slice(0, 10) === today)) return null;
+  return { kind: 'review', surah: review.surahNum, note: 'Yuk, jaga hafalanmu', title: `Murojaah ${surahName(review.surahNum)}`, label: 'Mulai' };
+}
 function startMurojaah() { navTo('hafalan'); }
+function startToday() {
+  const next = todayAction();
+  if (next?.kind === 'learn') { navTo('hafalanku'); openLearning(next.surah); }
+  else if (next?.kind === 'review') reviewSurah(next.surah, reviewPortion(hafalanEntry(next.surah)));
+  else navTo('hafalanku');
+}
 
 // ── Layar penuh: buka, tutup, dan fokus ──
 let _streakReturnFocus = null;
@@ -176,9 +216,10 @@ function celebrateIfPending(title, note = '') {
     <div class="done-unit rise-1">hari streak</div>${weekRow()}
     ${reached ? `<div class="done-target rise-3">${starBadge(streak, true)} Target ${streak} hari tercapai</div>` : ''}
     <p class="done-message rise-3">${message}</p>
-    <div class="done-circle rise-3" data-circle-note hidden></div>
-    <p class="done-note rise-4">${escapeHtml(title)}.${note ? ' ' + escapeHtml(note) : ''}</p></div>
+    ${title ? `<p class="done-note rise-4">${escapeHtml(title)}.${note ? ' ' + escapeHtml(note) : ''}</p>` : ''}
+    <button class="done-circle rise-3" data-circle-note onclick="openCircle()" hidden></button></div>
     <div class="done-actions rise-4"><button class="btn-primary" onclick="closeStreakScreens()">Lanjut</button><button class="btn-secondary" onclick="openStreakDetail()">Lihat streak</button></div>`;
+  delete el.dataset.counted;
   drawCircleNote(); // teman.js
   openStreakScreen(el);
   el.scrollTop = 0;
@@ -189,6 +230,8 @@ function celebrateIfPending(title, note = '') {
   clearTimeout(_celebrationTimer);
   _celebrationTimer = setTimeout(() => {
     num.textContent = streak;
+    el.dataset.counted = '';
+    drawCircleNote();
     if (!calm) num.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
   }, calm ? 0 : 1500);
   return true;

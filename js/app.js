@@ -781,7 +781,6 @@ function calcActivityStreak() {
 
 async function refreshBeranda() {
   renderHomeHero();
-  renderTargetCard();
   renderCircleCard();
   renderCalendar(getActivityDates());
 }
@@ -1756,6 +1755,22 @@ function playCorrectSound(){
     });
   }catch(e){}
 }
+// Tiga nada naik saat layar selesai muncul, empat kalau satu surah selesai dihafal
+function playFinishSound(big){
+  const ctx=_getAudioCtx();
+  if(!ctx)return;
+  try{
+    [523,659,784,...(big?[1047]:[])].forEach((freq,i)=>{
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime+1.1+i*0.13;
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.frequency.value=freq;
+      gain.gain.setValueAtTime(0.0001,t);
+      gain.gain.exponentialRampToValueAtTime(0.07,t+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001,t+0.7);
+      osc.start(t);osc.stop(t+0.75);
+    });
+  }catch(e){}
+}
 function playWrongSound(){
   const now = Date.now();
   if (now - _lastSoundTime < _SOUND_DEBOUNCE) return;
@@ -1798,9 +1813,11 @@ function playMistakeSound(){
 let ayahsRead=new Set();
 let activityNote=''; // pesan khusus, misalnya surah selesai diulang atau jumlah soal
 function celebrateReading(){
-  const read=[...ayahsRead], note=activityNote;
+  const read=[...ayahsRead], note=activityNote, told=finishSeen;
   ayahsRead.clear();
   activityNote='';
+  finishSeen=false;
+  if(told)return celebrateIfPending(''); // sudah diceritakan di layar selesai
   if(note)return celebrateIfPending(note);
   const surahs=[...new Set(read.map(k=>k.split(':')[0]))];
   const where=surahs.length===1?' '+JUZ_SURAHS[surahs[0]].name:'';
@@ -2411,7 +2428,7 @@ function mergeHafalanku(cloudData, localData) {
     // Catatan ulangan (kapan dan ayat mana yang keliru) ikut perangkat yang terakhir dipakai mengulang
     const reviewed = (cloud.lastReviewed || '') > (local.lastReviewed || '') ? cloud : local;
     merged.set(local.surahNum, {
-      ...cloud, ...local, lastReviewed: reviewed.lastReviewed, weak: reviewed.weak,
+      ...cloud, ...local, lastReviewed: reviewed.lastReviewed, weak: reviewed.weak, round: reviewed.round,
       recordings: [...recs.values()],
       checkedAyahs: [...new Set([...(cloud.checkedAyahs || []), ...(local.checkedAyahs || [])])].sort((a, b) => a - b)
     });
