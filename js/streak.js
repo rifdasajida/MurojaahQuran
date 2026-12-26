@@ -241,7 +241,7 @@ function openStreakDetail() {
       <section><div class="detail-target"><b>${target ? `Target ${target} hari` : 'Semua target tercapai'}</b>${target ? `<span>${target - streak} hari lagi</span>` : ''}</div>${target ? targetBar(streak, target) : ''}</section>
       ${lit ? '' : '<div class="detail-cta"><button class="btn-primary" onclick="startMurojaah()">Terangi dengan murojaah</button></div>'}
       <section class="detail-how"><h3>Cara menambah streak</h3><p>Baca minimal 1 ayat dari hafalan setiap hari, lewat salah satu ini:</p>
-        <ul><li><b>Murojaah</b><span>1 ayat selesai dibaca</span></li><li><b>Hafalanku</b><span>1 setoran tersimpan</span></li><li><b>Sambung Ayat</b><span>1 soal dijawab</span></li></ul>
+        <ul><li><b>Murojaah</b><span>1 ayat selesai dibaca</span></li><li><b>Hafalanku</b><span>1 ayat selesai dibaca atau disetor</span></li><li><b>Sambung Ayat</b><span>1 soal dijawab</span></li></ul>
         <p>Streak mulai lagi dari 0 kalau satu hari penuh terlewat.</p></section>
       <section id="detail-calendar">${detailCalendar()}</section>
       <div class="detail-stats"><div><b>${activeThisMonth} hari</b><span>Aktif di bulan ini</span></div><div><b>${best} hari</b><span>Streak terpanjang</span></div></div>
