@@ -117,7 +117,7 @@ function restartMurojaah() {
   if (sessionActive) stopSession();
   if (murojaah.mistakes && !murojaah.done) saveReview();
   resetReading();
-  Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), note: null, done: false });
+  Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), note: null, done: false, chimed: -1 });
   renderMushaf();
   const button = document.querySelector('#murojaah-session [data-mode]'), testing = murojaah.mode === 'uji';
   button.innerHTML = `${icon(testing ? 'show' : 'hide', 18)}${testing ? 'Baca' : 'Murojaah'}`;
@@ -161,6 +161,7 @@ function highlightCursor(jump) {
 }
 // Geser hanya kalau katanya sudah mendekati tepi, supaya bacaan tidak terus bergerak
 function scrollToWord(el, jump) {
+  if (!el.isConnected) return; // layarnya sudah ditutup
   const body = document.getElementById('mushafBody'), box = body.getBoundingClientRect(), word = el.getBoundingClientRect();
   if (word.top > box.top + box.height * .12 && word.bottom < box.top + box.height * .72) return;
   if (word.top >= box.top && body.scrollTop === 0 && word.bottom < box.top + box.height * .72) return;

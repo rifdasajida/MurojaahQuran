@@ -218,7 +218,7 @@
 .w.skipped { opacity: .6; }
 .w.unsure { color: #FFCF5C; text-decoration: underline dotted; text-decoration-thickness: 2px; text-underline-offset: 9px; }
 .w.wrong { background: #FAD9D5; color: #A3261E; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 9px; }
-.mode-uji .w { transition: filter .18s, opacity .18s; }
+.mode-uji .w { transition: filter .1s, opacity .1s; }
 .mode-uji :is(.w.idle, .w.cursor):not([data-peek]) { filter: blur(7px); opacity: .55; cursor: pointer; user-select: none; -webkit-user-select: none; }
 .mode-uji .w.cursor:not([data-peek]) { color: var(--light); opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .mode-uji .w { transition: none; } }
