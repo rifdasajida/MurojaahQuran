@@ -531,10 +531,21 @@
 .circle-card.many .hanging > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .circle-card.many .hanging.on::before { width: 52px; height: 52px; margin-left: -26px; }
 
-.done-circle { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px 12px; width: 100%; max-width: 340px; margin-top: 18px; padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.1); font-size: 14px; line-height: 1.45; }
-.done-circle b { display: block; font-size: 15px; color: var(--light); }
-.done-circle div { display: flex; flex: none; }
-.done-circle svg { width: 24px; height: 36px; margin-right: -3px; }
+.done-circle { width: 100%; max-width: 360px; margin-top: 18px; padding: 14px 16px 16px; border: 0; border-radius: 20px; background: rgba(255,255,255,.1); color: #fff; font-family: var(--font); text-align: left; cursor: pointer; }
+.done-circle-head { display: flex; align-items: center; gap: 12px; }
+.done-circle-head > b { min-width: 24px; font-size: 38px; line-height: 1; letter-spacing: -1.5px; color: var(--light); }
+.done-circle-head > span { flex: 1; min-width: 0; }
+.done-circle-head strong { display: block; font-size: 16px; line-height: 1.3; }
+.done-circle-head small { display: block; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; color: var(--night-text); }
+.done-circle-row { display: flex; justify-content: space-around; margin-top: 12px; padding-top: 6px; border-top: 2px solid #C99A3A; }
+.done-circle-row > span { flex: 1; min-width: 0; text-align: center; font-size: 13px; color: var(--night-text); }
+.done-circle-row svg { display: block; width: 28px; height: 42px; margin: 0 auto 3px; }
+.done-circle-row i { display: block; overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.done-circle-row .on { font-weight: 700; color: #fff; }
+.done-circle-row .paused { opacity: .55; }
+.done-circle-row.many svg { width: 22px; height: 33px; margin-bottom: 0; }
+.done-circle-row.many i { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.done-circle-note { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; line-height: 1.5; text-align: center; color: #FFE3A0; }
 
 #circle-invite { background: linear-gradient(var(--night-1), var(--night-2) 70%, #11603F); color: #fff; }
 .invite-body { flex: 1 0 auto; padding: 0 24px 8px; text-align: center; }
@@ -565,3 +576,44 @@
 .switch-row i::before { content: ''; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .switch-row[aria-checked=true] i { background: var(--accent); }
 .switch-row[aria-checked=true] i::before { transform: translateX(20px); }
+
+/* ── Layar selesai: sesudah murojaah, setoran, dan Sambung Ayat (selesai.js) ── */
+.finish { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); overflow: hidden auto; scrollbar-width: none; color: #fff; background: linear-gradient(#C99A3A env(safe-area-inset-top, 0px), var(--night-1) env(safe-area-inset-top, 0px), var(--night-2) 70%, #11603F); }
+.finish > * { flex: none; }
+.muqarnas { display: block; width: 100%; }
+.finish-body { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 24px 8px; text-align: center; }
+.finish h2 { margin-top: 24px; font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -.8px; text-wrap: balance; }
+.finish h2 small { display: block; margin-bottom: 4px; font-size: 18px; letter-spacing: -.3px; color: var(--light); }
+.finish-note { margin: 8px 0 0; font-size: 16px; line-height: 1.45; color: var(--night-text); text-wrap: balance; }
+button.finish-note { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-top: 0; padding: 0 8px; border: 0; background: none; }
+.finish-extra { margin-top: 6px; font-size: 14px; color: #FFE3A0; }
+.finish-actions { display: grid; gap: 8px; padding: 12px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.finish-actions .btn-primary { background: #FFD15C; color: #3B2900; }
+.finish-actions .btn-secondary { background: rgba(255,255,255,.13); color: #fff; }
+.finish h2, .finish-note, .finish-extra, .finish-actions { animation: rise .5s 1.1s both; }
+.shamsa { position: relative; width: min(286px, 76vw, 40vh); min-width: 200px; aspect-ratio: 1; }
+.shamsa svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.shamsa > div { position: absolute; inset: 0; display: grid; place-content: center; container-type: size; text-align: center; color: var(--light); }
+.shamsa > div::before { content: ''; position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle, rgba(255,205,90,.3), transparent 68%); animation: lantern-light 1s 1s both; }
+.shamsa p { position: relative; font-family: var(--font-ar); font-size: 17.5cqw; line-height: 1.7; }
+.shamsa p.long { font-size: 12.5cqw; line-height: 2.2; }
+.shamsa p.longest { font-size: 10.5cqw; line-height: 2.4; }
+.shamsa strong { position: relative; display: block; font-size: 21cqw; font-weight: 800; line-height: 1; letter-spacing: -.05em; }
+.shamsa em { position: relative; font-size: 5.6cqw; font-style: normal; font-weight: 700; color: #fff; }
+.petal { fill: rgba(255,255,255,.1); }
+.petal.old, .ayah-dot.old { fill: #4FAE7E; }
+.petal.lit { fill: #FFD15C; }
+.petal-line { fill: none; stroke: rgba(201,154,58,.55); stroke-width: 1.5; }
+.ayah-dot { fill: #E9BC5A; }
+.ayah-dot.later { fill: rgba(255,255,255,.2); }
+.ayah-dot.missed { fill: #06281B; stroke: #FFB9A8; stroke-width: 2.5; }
+.petal.lit, .nuqta .lit:is(g) { transform-box: fill-box; transform-origin: center; animation: light-up .45s calc(var(--i) * 60ms + .25s) both; }
+.nuqta svg { display: block; max-width: 100%; }
+.nuqta .link { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 4; stroke-linecap: round; }
+.nuqta .link.lit { stroke: #C99A3A; }
+.nuqta g path:first-child { fill: none; stroke: rgba(255,255,255,.35); stroke-width: 2; }
+.nuqta .lit path:first-child { fill: #FFD15C; stroke: none; }
+.nuqta .lit path + path { fill: none; stroke: #3B2900; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes light-up { 0% { opacity: 0; transform: scale(.2); } 60% { opacity: 1; transform: scale(1.25); } 100% { opacity: 1; transform: none; } }
+@media (max-height: 640px) { .finish h2 { margin-top: 14px; font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .finish, .finish * { animation: none !important; } }

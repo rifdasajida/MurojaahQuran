@@ -215,15 +215,30 @@ function renderCircleTab() {
   el.scrollTop = scroll;
 }
 
-// Ringkasan di layar "streak bertambah". Diisi lagi setelah jawaban server datang.
+// Kartu streak bareng di halaman streak. Kamu dianggap sudah membaca, walau jawaban server belum datang.
 function drawCircleNote() {
-  const el = document.querySelector('#streak-done [data-circle-note]');
+  const screen = document.getElementById('streak-done'), el = screen.querySelector('[data-circle-note]');
   if (!el) return;
   const show = _circle?.members.length > 1 && !circleMe().paused;
   el.hidden = !show;
+  screen.classList.toggle('with-circle', !!show);
   if (!show) return;
-  const { todayDone } = circleProgress();
-  el.innerHTML = `<div aria-hidden="true">${circleOrder().filter(m => !m.paused).map(m => smallLantern(m.read)).join('')}</div><span><b>${todayDone ? `Streak bareng ${_circle.streak} hari` : escapeHtml(_circle.name)}</b>${circleMessage()}</span>`;
+  const mine = circleMe().read, members = circleOrder().map(m => m.me ? { ...m, read: true } : m);
+  const counted = members.filter(m => !m.paused), done = counted.filter(m => m.read).length, total = counted.length;
+  const left = Math.max(0, (_circle.missing || 0) - (mine ? 0 : 1)), recorded = circleProgress().todayDone;
+  const streak = _circle.streak + (!recorded && !left ? 1 : 0);
+  const thanks = !left && done === total - maySkip(total); // tanpa bacaanmu, hari ini belum tercatat
+  const message = thanks ? `Jadi ${streak} hari berkat bacaanmu`
+    : !left ? (done === total ? 'Semua sudah murojaah hari ini' : 'Streak bareng hari ini sudah aman')
+    : (streak ? done === 1 ? 'Kamu yang pertama<br>' : '' : _circle.longest ? 'Kemarin terlewat, yuk mulai lagi<br>' : '')
+      + `${left} orang lagi ${streak ? `supaya jadi ${streak + 1} hari` : 'untuk hari pertama'}`;
+  const counting = thanks && !('counted' in screen.dataset);
+  const html = `<span class="done-circle-head"><b>${counting ? streak - 1 : streak}</b><span><strong>hari streak bareng</strong><small>${escapeHtml(_circle.name)}</small></span>${strokeIcon(ICON_NEXT, 18)}</span>
+    <span class="done-circle-row${members.length > 5 ? ' many' : ''}">${members.map(m => `<span class="${m.paused ? 'paused' : m.read ? 'on' : ''}">${smallLantern(m.read && !m.paused)}<i>${m.paused ? 'Jeda' : circleName(m)}</i></span>`).join('')}</span>
+    <span class="done-circle-note">${message}</span>`;
+  if (el.dataset.html === html) return; // jangan mengulang gerakannya
+  el.dataset.html = html;
+  el.innerHTML = html;
 }
 
 // ── Lembar: buat, kode, ajak, atur ──

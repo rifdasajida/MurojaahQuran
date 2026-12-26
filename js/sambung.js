@@ -119,7 +119,7 @@ async function openSambung(button) {
   if (currentPage !== 'sambung' || sambung) return;
   renderSambungPage();
   if (!pool.length) { showToast(failed ? 'Soal belum bisa dimuat. Cek internetmu, lalu coba lagi.' : 'Pilih minimal 2 ayat yang berurutan.'); return; }
-  sambung = { pool, deck: [], ok: 0, miss: 0, answered: 0, q: null };
+  sambung = { pool, deck: [], ok: 0, miss: 0, answered: 0, results: [], q: null };
   openNightScreen('sambung-quiz', closeSambung);
   nextQuestion();
   document.querySelector('#sambung-quiz [data-close]').focus({ preventScroll: true });
@@ -131,6 +131,19 @@ function closeSambung() {
   sambung = null;
   showSambungPage();
   sambungRoot.querySelector('[data-start]').focus({ preventScroll: true });
+}
+// Satu putaran 10 soal, atau lebih cepat kalau ditutup. results = tiap soal yang dijawab, ok kalau ayatnya benar.
+const SAMBUNG_ROUND = 10;
+function endSambungRound() {
+  stopSambungRec();
+  promptAudio.pause();
+  sambung.finished = true;
+  sambungFinish(); // selesai.js
+}
+function newSambungRound() {
+  Object.assign(sambung, { ok: 0, miss: 0, results: [], finished: false });
+  nextQuestion();
+  document.querySelector('#sambung-quiz [data-close]').focus({ preventScroll: true });
 }
 // Semua soal keluar sekali dulu sebelum ada yang berulang
 function nextQuestion() {
@@ -154,7 +167,7 @@ function playPrompt() {
   setSambungStatus('Dengarkan ayatnya dulu');
 }
 function promptEnded(message = 'Tekan mikrofon, lalu baca ayat berikutnya') {
-  if (sambung?.q.phase !== 'listen') return;
+  if (sambung?.q.phase !== 'listen' || sambung.finished) return;
   sambung.q.phase = 'ready';
   setSambungStatus(message);
 }
@@ -164,6 +177,7 @@ promptAudio.addEventListener('error', () => promptEnded('Suaranya belum bisa dim
 function setSambungStatus(text) { sambung.q.status = text; renderSambungQuiz(); }
 
 function renderSambungQuiz() {
+  if (sambung.finished) return; // layar selesai sedang terbuka
   const { q, ok, miss } = sambung, { phase, result } = q, done = phase === 'result', live = phase === 'record';
   const text = (words, cls) => `<div class="ayah-text${cls}" lang="ar" dir="rtl">${words}</div>`;
   const next = live && q.heard ? text(escapeHtml(q.heard), ayahSize(q.target))
@@ -178,11 +192,12 @@ function renderSambungQuiz() {
         <button class="soft-btn" data-next>${icon('skip', 18)}Lewati</button></div></div>`}`);
 }
 function sambungResultSheet(q, { outcome, marks, read, total }) {
+  const last = sambung.results.length >= SAMBUNG_ROUND;
   const flagged = marks.filter(m => m !== 'ok').length, heard = marks.filter(m => m !== 'missing').length;
   // Ayatnya sudah benar tapi belum lengkap atau banyak keliru: tandai per kata. Kalau ayatnya lain, tampilkan jawabannya saja.
   const marked = outcome !== 'belum' || (read > 0 && marks.filter(m => m === 'ok').length >= read / 2);
   const [mark, title, note] = {
-    benar: ['check', 'Masyaa Allah, benar!', flagged ? 'Kata kuning kurang jelas terdengar, cek lagi ya.' : 'Lanjut ke soal berikutnya.'],
+    benar: ['check', 'Masyaa Allah, benar!', flagged ? 'Kata kuning kurang jelas terdengar, cek lagi ya.' : last ? '' : 'Lanjut ke soal berikutnya.'],
     hampir: ['alert', 'Hampir benar', `${flagged} kata perlu dicek. Tidak dihitung salah.`],
     belum: ['close', 'Belum tepat', !marked ? 'Ini lanjutan yang benar.' : heard < total ? `Baru terbaca ${heard} dari ${total} kata.` : `${flagged} kata perlu dicek.`],
   }[outcome];
@@ -192,16 +207,16 @@ function sambungResultSheet(q, { outcome, marks, read, total }) {
   return `<div class="result-sheet ${{ hampir: 'near', belum: 'miss' }[outcome] || ''}"><div class="result-head" role="status"><i>${icon(mark, 24)}</i><div><b>${title}</b><small>${note}</small></div></div>
     <div class="ayah-text answer${ayahSize(q.target)}" lang="ar" dir="rtl">${words}</div>
     ${!marked ? `<p class="heard">Terdengar: <span lang="ar" dir="rtl">${escapeHtml(q.heard)}</span></p>` : ''}
-    <div class="button-row${outcome === 'benar' ? ' single' : ' wide-right'}">${outcome === 'benar' ? next(true, 'Soal berikutnya') : outcome === 'hampir' ? again(false) + next(true, 'Soal berikutnya') : next(false, 'Lewati') + again(true)}</div></div>`;
+    <div class="button-row${outcome === 'benar' ? ' single' : ' wide-right'}">${outcome === 'benar' ? next(true, last ? 'Lihat hasil' : 'Soal berikutnya') : outcome === 'hampir' ? again(false) + next(true, last ? 'Lihat hasil' : 'Soal berikutnya') : next(false, last ? 'Lihat hasil' : 'Lewati') + again(true)}</div></div>`;
 }
 document.getElementById('sambung-quiz').addEventListener('click', e => {
   const button = e.target.closest('button');
   if (!button) return;
   const d = button.dataset, q = sambung.q;
-  if ('close' in d) closeLayer();
+  if ('close' in d) { if (sambung.results.length) endSambungRound(); else closeLayer(); }
   else if ('replay' in d) playPrompt();
   else if ('hint' in d) { q.hint = !q.hint; renderSambungQuiz(); }
-  else if ('next' in d) nextQuestion();
+  else if ('next' in d) { if (sambung.results.length >= SAMBUNG_ROUND) endSambungRound(); else nextQuestion(); }
   else if ('again' in d) { Object.assign(q, { phase: 'ready', result: null, heard: '' }); setSambungStatus('Tekan mikrofon untuk coba lagi'); document.querySelector('#sambung-quiz [data-mic]').focus({ preventScroll: true }); }
   else if ('mic' in d) { if (q.phase === 'record') finishAnswer(); else { q.spoken = []; q.heard = ''; startSambungRec(); } }
 });
@@ -273,7 +288,8 @@ function judgeAnswer(text, finished) {
   }
   q.phase = 'result';
   q.result = result;
-  if (!q.answered) { q.answered = true; sambung.answered++; } // coba lagi tetap satu soal
+  if (!q.answered) { q.answered = true; sambung.answered++; sambung.results.push({ surah: q.surah }); } // coba lagi tetap satu soal
+  sambung.results.at(-1).ok = result.outcome !== 'belum';
   if (result.outcome === 'benar') { sambung.ok++; playCorrectSound(); } else playWrongSound();
   if (result.outcome === 'belum') sambung.miss++;
   trackDailyActivity('sambung');

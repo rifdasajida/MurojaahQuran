@@ -41,12 +41,15 @@ const nextLearnAyah = surah => learnProgress(surah)?.ayah || firstUnlearned(sura
 
 // ── Buka dan tutup ──
 function openLearning(surah) {
-  const detail = hkDetailSurah === surah, from = firstUnlearned(surah), saved = learnProgress(surah);
-  if (!saved) rememberLearning(surah);
-  localStorage.setItem('murajaah_hafal_terakhir', surah); // pilihan awal di Ulang Audio
-  learn = { surah, detail, from, to: from, ayah: from, resume: 'dengar', ...(saved && { ...saved, resume: saved.step, saved: true }), step: 'pilih', times: 0, peek: new Set(), read: new Set() };
+  learn = newLearning(surah, hkDetailSurah === surah);
   openNightScreen('hafal-session', learningClosed);
   loadLearning();
+}
+function newLearning(surah, detail) {
+  const from = firstUnlearned(surah), saved = learnProgress(surah);
+  if (!saved) rememberLearning(surah);
+  localStorage.setItem('murajaah_hafal_terakhir', surah); // pilihan awal di Ulang Audio
+  return { surah, detail, from, to: from, ayah: from, resume: 'dengar', ...(saved && { ...saved, resume: saved.step, saved: true }), step: 'pilih', times: 0, peek: new Set(), read: new Set() };
 }
 async function loadLearning() {
   const l = learn;
@@ -63,18 +66,15 @@ async function loadLearning() {
   }
   renderLearning();
 }
-// message = pesan setelah layarnya ditutup, misalnya hafalannya sudah tersimpan
-function closeLearning(message) { learn.message = message; closeLayer(); }
 function learningClosed() {
-  const { surah, detail, read, message } = learn;
+  const { surah, detail, read } = learn;
   stopLearning();
   learn = null;
   if (detail) hkKeepDetail = surah;
-  activityNote = message || (read.size ? `${read.size} ayat ${surahName(surah)} sudah dibaca` : '');
-  // Setelah navTo selesai: apresiasi streak sudah muncul, atau cukup pesan singkat
+  activityNote = read.size ? `${read.size} ayat ${surahName(surah)} sudah dibaca` : '';
+  // Setelah navTo selesai, kecuali halaman streak muncul
   queueMicrotask(() => {
     if (document.querySelector('.streak-screen.open')) return;
-    if (message) showToast(message);
     document.querySelector(`#hafalanku-root [data-record="${surah}"], #hafalanku-root [data-review="${surah}"]`)?.focus({ preventScroll: true });
   });
 }
@@ -403,7 +403,7 @@ async function saveLearned(withAudio = true) {
   if (l.saving) return;
   l.saving = true;
   if (take) renderLearning();
-  const { surah, from, to } = l, range = from === to ? from : `${from}–${to}`;
+  const { surah, from, to } = l, range = from === to ? from : `${from}–${to}`, before = learnChecked(surah).length;
   let recorded = withAudio && take?.recording ? await take.recording : null, audioUrl = null;
   if (recorded && (!recorded.blob.size || await isSilentAudio(recorded.blob))) recorded = null;
   if (recorded) {
@@ -424,7 +424,14 @@ async function saveLearned(withAudio = true) {
   rememberLearning(surah);
   trackDailyActivity('hafalan');
   const message = `${surahName(surah)} ayat ${range} masuk hafalanmu${!recorded ? ', tanpa rekaman' : currentUser ? '' : '. Masuk supaya rekamannya ikut tersimpan'}`;
-  if (learn === l) closeLearning(message); else showToast(message);
+  if (learn !== l) { showToast(message); return; }
+  l.finished = true;
+  setoranFinish({ surah, from, to, before, extra: !recorded ? (withAudio && take ? 'Tersimpan tanpa rekaman' : '') : currentUser ? '' : 'Masuk supaya rekamannya ikut tersimpan' }); // selesai.js
+}
+// Dari layar selesai: langsung ke ayat berikutnya di layar yang sama
+function learnAgain(surah) {
+  learn = newLearning(surah, learn.detail);
+  loadLearning();
 }
 // ── Tampilan ──
 const headButton = (data, label) => `<button class="soft-btn" ${data}>${label}</button>`;
@@ -527,6 +534,7 @@ const rangeText = () => learn.from === learn.to ? `Ayat ${learn.from}` : `Ayat $
 const learnRows = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => learnRow(first + i)).join('');
 // moved = pindah langkah, jadi ayat yang sedang dihafal digulir ke atas
 function renderLearning(moved) {
+  if (learn.finished) return; // layar selesai sedang terbuka
   const root = learnRoot, { step, from, to, take, ayah, edit } = learn;
   const top = root.querySelector('.learn-list')?.scrollTop || 0;
   root.classList.toggle('light', step === 'pilih');
