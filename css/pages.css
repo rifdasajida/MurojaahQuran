@@ -363,7 +363,7 @@
 .detail-hero .circle-streak p { margin-top: 2px; line-height: 1.4; }
 .circle-buttons { display: grid; gap: 8px; padding: 0 16px 14px; }
 .detail-sheet section > p { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-.detail-sheet section > .btn-primary { margin-top: 14px; }
+.detail-sheet section > :is(.btn-primary, .btn-secondary) { margin-top: 14px; }
 .detail-target small { font-size: 13px; font-weight: 500; color: var(--muted); }
 .detail-target:has(small) { align-items: center; }
 .detail-sheet .week-row { max-width: none; margin-top: 14px; }
@@ -387,11 +387,8 @@
 .circle-rule { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .circle-rule > div { display: flex; flex-wrap: wrap; flex: none; max-width: 110px; }
 .circle-rule svg { width: 22px; height: 33px; }
-.detail-sheet .circle-privacy { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.circle-privacy > div + div { padding-left: 16px; border-left: 1px solid var(--rule); }
-.circle-privacy i { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: 50%; background: #E3F0E8; color: var(--accent); }
-.circle-privacy h3 { font-size: 15px; }
-.circle-privacy ul { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.circle-privacy { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 2px 24px 10px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.circle-privacy svg { flex: none; }
 .circle-how svg { flex: none; width: 34px; height: 42px; }
 
 .circle-card { padding: 16px; border-radius: 20px; background: #fff; box-shadow: var(--card-shadow); overflow: hidden; }

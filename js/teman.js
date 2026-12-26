@@ -96,6 +96,9 @@ function circleRope(members, oneRow = false) {
   return `<div class="two-ropes">${row(members.slice(0, half))}${row(members.slice(half))}</div>`;
 }
 
+// Jeda sedang menyala. Kalau hari ini sudah murojaah, me.paused baru true besok
+const pauseOn = () => _circle.pause_on ?? circleMe().paused;
+
 function circleProgress() {
   const counted = _circle.members.filter(m => !m.paused);
   return { done: counted.filter(m => m.read).length, total: counted.length, todayDone: _circle.days.includes(localDateStr()) };
@@ -117,10 +120,7 @@ function circleRule(total) {
   return `<div class="circle-rule"><div aria-hidden="true">${Array.from({ length: total }, (_, i) => smallLantern(i < total - skip)).join('')}</div>
     <span><b>${skip ? `Boleh terlewat ${skip} orang` : 'Semua perlu murojaah'}</b><small>Yang jeda tidak dihitung</small></span></div>`;
 }
-const circlePrivacy = `<section class="circle-privacy">${[
-  ['show', 'Teman bisa lihat', ['Namamu', 'Sudah atau belum', 'Sedang jeda']],
-  ['hide', 'Cuma kamu', ['Surah', 'Rekaman', 'Hasil cek']],
-].map(([name, title, items]) => `<div><i>${icon(name, 20)}</i><h3>${title}</h3><ul>${items.map(t => `<li>${t}</li>`).join('')}</ul></div>`).join('')}</section>`;
+const circlePrivacy = `<p class="circle-privacy">${icon('show', 16)}<span>Surah dan rekamanmu tidak terlihat teman</span></p>`;
 const circleHow = () => `<section><ul class="circle-how">${[
   [true, 'Baca 1 ayat hafalan', 'Lenteramu menyala'],
   [true, 'Jaga bareng', 'Bertiga boleh 1 terlewat, berenam boleh 2'],
@@ -184,8 +184,9 @@ function circleTabParts() {
   const people = circleOrder().filter(m => !m.me).map(m =>
     `<div><span class="circle-avatar${m.paused ? ' paused' : m.read ? ' on' : ''}" aria-hidden="true">${escapeHtml([...m.name][0].toUpperCase())}</span><span><b>${escapeHtml(m.name)}</b><small>${memberStatus(m)}</small></span></div>`).join('');
   return [name,
-    `${circleRope(circleOrder())}<div class="circle-streak"><b>${streak}</b><div><strong>hari streak bareng</strong><p>${total ? `${done} dari ${total} sudah murojaah. ` : ''}${circleMessage()}</p></div></div>`,
+    `${circleRope(circleOrder())}<div class="circle-streak"><b>${streak}</b><div><strong>hari streak bareng</strong><p>${total && done < total ? `${done} dari ${total} sudah murojaah. ` : ''}${circleMessage()}</p></div></div>`,
     `${me.paused ? `<section><h3>Kamu sedang jeda</h3><p>Streak bareng tetap aman sampai kamu kembali.</p>${button('resume', 'Lanjut lagi')}</section>`
+      : pauseOn() ? `<section><h3>Jeda berlaku besok</h3><p>Murojaahmu hari ini tetap dihitung.</p>${button('resume', 'Batalkan jeda', 'secondary')}</section>`
       : me.read ? '' : buttons(button('start', 'Nyalakan lenteramu'))}
     ${!streak && longest && !todayDone ? `<section><h3>Kemarin terlewat, tidak apa-apa</h3><p>Streak bareng mulai lagi hari ini. Yang terpanjang tetap tersimpan: ${longest} hari.</p></section>` : ''}
     <section class="circle-people">${people}</section>
@@ -282,15 +283,15 @@ function openManageSheet() {
   const me = circleMe();
   openPickSheet({
     title: 'Atur lingkaran', note: escapeHtml(_circle.name),
-    body: `<button class="switch-row" role="switch" aria-checked="${me.paused}" data-pause><span><b>Jeda dulu</b><small>Untuk haid, sakit, atau safar. Teman hanya melihat "Sedang jeda", tanpa alasannya. Streak pribadimu tetap berjalan seperti biasa.</small></span><i aria-hidden="true"></i></button>
+    body: `<button class="switch-row" role="switch" aria-checked="${pauseOn()}" data-pause><span><b>Jeda dulu</b><small>Untuk haid, sakit, atau safar. Kalau hari ini sudah murojaah, jeda berlaku besok. Teman hanya melihat "Sedang jeda", tanpa alasannya. Streak pribadimu tetap berjalan seperti biasa.</small></span><i aria-hidden="true"></i></button>
       ${isCircleHost() && _circle.members.length > 1 ? `<button class="pick-row" data-people><span><b>Keluarkan anggota</b><small>Kode undangan ikut diganti</small></span>${icon('next', 18)}</button>` : ''}
       <button class="text-btn danger wide" data-leave>Keluar dari lingkaran</button>`,
     onClick: async (d, button) => {
       if ('pause' in d) {
-        const on = !me.paused;
+        const on = !pauseOn();
         if (await whileBusy(button, () => changeCircle('circle_pause', { p_on: on }))) {
           closePickSheet();
-          showToast(on ? 'Kamu sedang jeda. Streak bareng tetap aman' : 'Alhamdulillah, lanjut lagi');
+          showToast(on ? (circleMe().paused ? 'Kamu sedang jeda. Streak bareng tetap aman' : 'Jeda berlaku besok. Hari ini tetap dihitung') : 'Alhamdulillah, lanjut lagi');
         }
       } else if ('people' in d) openRemoveSheet();
       else openLeaveSheet();

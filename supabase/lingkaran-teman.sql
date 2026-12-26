@@ -99,11 +99,14 @@ begin
   return result;
 end; $$;
 
+-- Yang sudah murojaah hari itu tetap dihitung murojaah, jadi jedanya baru terasa besok.
 create or replace function private.is_paused(p_member uuid, p_day date) returns boolean
 language sql stable set search_path = '' as $$
   select exists (
     select 1 from public.circle_pauses
     where member_id = p_member and from_day <= p_day and (to_day is null or to_day >= p_day)
+  ) and not exists (
+    select 1 from public.circle_reads where member_id = p_member and day = p_day
   );
 $$;
 
@@ -195,6 +198,7 @@ begin
     'days', (select coalesce(jsonb_agg(day order by day), '[]') from public.circle_days where circle_id = c.id and day > p_today - 7),
     'my_days', (select coalesce(jsonb_agg(day order by day), '[]') from public.circle_reads where member_id = me.id and day > p_today - 3),
     'joined_on', me.joined_on,
+    'pause_on', exists (select 1 from public.circle_pauses where member_id = me.id and to_day is null),
     'members', (
       select jsonb_agg(jsonb_build_object(
         'id', m.id,
