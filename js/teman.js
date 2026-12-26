@@ -128,6 +128,10 @@ const circleHow = () => `<section><ul class="circle-how">${[
 ].map(([lit, title, text]) => `<li>${smallLantern(lit)}<span><b>${title}</b><small>${text}</small></span></li>`).join('')}</ul></section>`;
 
 // ── Beranda ──
+// Dua orang membaca satu mushaf
+const friendsMark = `<svg aria-hidden="true" viewBox="0 0 52 52">${[[16.5, '#FFD15C'], [35.5, '#9ADDB9']].map(([x, color]) =>
+  `<g fill="${color}"><circle cx="${x}" cy="14.500" r="6"/><path d="M${x - 10.5} 36c0-9 4-13 10.500-13s10.500 4 10.500 13z"/></g>`).join('')}
+  <path d="M26 44c-4-2.800-9-3.500-14.500-3V29c5.500-.5 10.500.2 14.500 3 4-2.800 9-3.500 14.500-3v12c-5.500-.5-10.500.2-14.500 3z" fill="#FFF8E3" stroke="#0C4A31" stroke-width="2.200" stroke-linejoin="round"/><path d="M26 32.500V43" stroke="#C99A3A" stroke-width="1.600"/></svg>`;
 function renderCircleCard() {
   const el = document.getElementById('circle-card');
   el.hidden = _circleStatus !== 'guest' && _circleStatus !== 'ready';
@@ -139,7 +143,7 @@ function renderCircleCard() {
   const note = active ? `${_circle.streak} hari streak bareng, ${total ? `${done} dari ${total} sudah murojaah` : 'semua sedang jeda'}`
     : alone ? 'Kirim undangannya lagi kalau perlu' : 'Saling jaga supaya tetap istiqomah';
   el.className = 'circle-card' + (active ? ' active' : '') + (active && _circle.members.length > 5 ? ' many' : '');
-  el.innerHTML = `<button onclick="openCircle()">${active ? '' : `<i class="circle-mark">${smallLantern(false)}</i>`}<span><b>${title}</b><small>${note}</small></span>${strokeIcon(ICON_NEXT, 16)}</button>${active ? circleRope(circleOrder(), true) : ''}`;
+  el.innerHTML = `<button onclick="openCircle()">${active ? '' : `<i class="circle-mark">${friendsMark}</i>`}<span><b>${title}</b><small>${note}</small></span>${strokeIcon(ICON_NEXT, 16)}</button>${active ? circleRope(circleOrder(), true) : ''}`;
 }
 
 // ── Tab Teman di detail streak ──

@@ -399,7 +399,7 @@
 .circle-card small { font-size: 13px; line-height: 1.4; color: var(--muted); }
 .circle-card > button > svg { flex: none; color: var(--muted2); }
 .circle-mark { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--night-2); }
-.circle-mark svg { width: 34px; height: 42px; }
+.circle-mark svg { width: 48px; height: 48px; }
 .circle-card.active { padding-bottom: 0; }
 .circle-card .rope { margin: 14px -16px 0; padding-bottom: 10px; background: linear-gradient(var(--night-1), var(--night-3)); }
 .circle-card .hanging svg { width: 44px; height: 55px; }
