@@ -4,7 +4,7 @@
 //  Berisi: bagian atas Beranda, kartu target, layar apresiasi, dan detail streak.
 //  Dimuat setelah app.js dan memakai data aktivitas dari sana.
 // ════════════════════════════════════════════════════════════
-const STREAK_TARGETS = [3, 7, 30, 60, 100, 365];
+const STREAK_TARGETS = [3, 7, 14, 30, 60, 100];
 const DAY_NAMES = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
 const STAR_POINTS = '12,1 15.21,4.24 19.78,4.22 19.76,8.79 23,12 19.76,15.21 19.78,19.78 15.21,19.76 12,23 8.79,19.76 4.22,19.78 4.24,15.21 1,12 4.24,8.79 4.22,4.22 8.79,4.24';
