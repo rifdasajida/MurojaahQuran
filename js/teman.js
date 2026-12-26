@@ -124,12 +124,12 @@ function circleRule(total) {
   return `<div class="circle-rule"><div aria-hidden="true">${Array.from({ length: total }, (_, i) => smallLantern(i < total - skip)).join('')}</div>
     <span><b>${skip ? `Boleh terlewat ${skip} orang` : 'Semua perlu murojaah'}</b><small>Yang jeda tidak dihitung</small></span></div>`;
 }
-const circlePrivacy = `<p class="circle-privacy">${icon('show', 16)}<span>Surah dan rekamanmu tidak terlihat teman</span></p>`;
+const circlePrivacy = `<p class="circle-privacy">${icon('info', 16)}<span>Surah dan rekamanmu tidak terlihat teman</span></p>`;
 const circleHow = () => `<section><ul class="circle-how">${[
-  [true, 'Baca 1 ayat hafalan', 'Lenteramu menyala'],
-  [true, 'Jaga bareng', 'Bertiga boleh 1 terlewat, berenam boleh 2'],
-  [false, 'Jeda kalau berhalangan', 'Haid, sakit, atau safar tetap aman'],
-].map(([lit, title, text]) => `<li>${smallLantern(lit)}<span><b>${title}</b><small>${text}</small></span></li>`).join('')}</ul></section>`;
+  [smallLantern(true), 'Murojaah minimal 1 ayat', 'Lenteramu menyala untuk hari itu'],
+  [friendsMark, 'Jaga streak bareng', 'Berdua harus lengkap. 3–5 orang boleh 1 yang absen, 6 ke atas boleh 2'],
+  [smallLantern(false), 'Berhalangan? Pakai jeda', 'Haid, sakit, atau safar tidak memutus streak'],
+].map(([mark, title, text]) => `<li>${mark}<span><b>${title}</b><small>${text}</small></span></li>`).join('')}</ul></section>`;
 
 // ── Beranda ──
 // Dua orang membaca satu mushaf
