@@ -1826,7 +1826,7 @@ function startSession(){
 
   window.srWarmingUp=true;
   window._interimDisplayTimer=null;
-  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)setDot('ok','Silakan mulai membaca');},_SR_WARMUP_MS);
+  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)setDot('ok',retryMode?`Baca ulang ayat ${allWords[retryCursor].ayahN} dari awal`:'Silakan mulai membaca');},_SR_WARMUP_MS);
   setDot('rec','Sebentar, menyiapkan mikrofon');
   startRec();
   renderMurojaahFoot();
@@ -1977,6 +1977,7 @@ function createRec(){
         window._lastProcessedText = finalText;
         const tokens = finalText.split(/\s+/).filter(Boolean);
         if(tokens.length > 0) processTokensStream(tokens);
+        if(!sessionActive)return; // ada yang keliru atau surahnya selesai
       }
     }
     // Clear any pending timer from old rec
@@ -2157,8 +2158,7 @@ function enterRetryMode(wrongWordIdx, heard){
   currentAyahIndex=wrongAyah;updateCurrentAyahHighlight();
   murojaah.mistakes.add(wrongWordIdx);
   murojaah.heard=heard;
-  setDot('rec','Mikrofon menyala, langsung baca');
-  renderMurojaahFoot();
+  stopSession(); // baca ulang kalau sudah siap, lewat tombolnya
   scrollToWord(wrongWord.el);
 }
 function exitRetryMode(){

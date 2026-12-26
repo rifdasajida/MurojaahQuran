@@ -187,7 +187,7 @@ function setDot(state, text) {
   if (el) el.textContent = text;
 }
 function setMicOff() {
-  setDot('', retryMode ? 'Mikrofon sedang mati' : readingProgress() ? 'Dijeda. Tekan mikrofon untuk lanjut' : 'Tekan mikrofon, lalu mulai membaca');
+  setDot('', retryMode ? '' : readingProgress() ? 'Dijeda. Tekan mikrofon untuk lanjut' : 'Tekan mikrofon, lalu mulai membaca');
 }
 function onSurahComplete() {
   murojaah.done = true;
@@ -226,7 +226,7 @@ let _footKey = '';
 function renderMurojaahFoot(force) {
   const foot = document.getElementById('murojaah-foot');
   if (!murojaah || !foot) return;
-  const state = murojaah.mode === 'baca' ? 'baca' : murojaah.done ? 'done' : retryMode ? 'retry' : 'read';
+  const state = murojaah.mode === 'baca' ? 'baca' : murojaah.done ? 'done' : retryMode && !sessionActive ? 'retry' : 'read';
   const key = [state, sessionActive, guidePlaying, retryCursor, murojaah.heard].join('|');
   if (key === _footKey && !force) { updateProgress(); return; }
   _footKey = key;
@@ -239,12 +239,10 @@ const listenFoot = () => `<div class="night-foot raised"><p class="night-status"
 const micButton = live => `<button class="gold-round${live ? ' live' : ''}" data-mic aria-pressed="${live}" aria-label="${live ? 'Berhenti dulu' : 'Mulai membaca'}">${icon(live ? 'stop' : 'mic', 30)}</button>`;
 function retryFoot() {
   const word = allWords[retryCursor], heard = murojaah.heard, ayah = `ayat ${word.ayahN}`;
-  const turn = (name, title, note) => `<div class="your-turn${name === 'mic' ? ' live' : ''}"><i>${icon(name, 22)}</i><div><b>${title}</b><small${name === 'mic' ? ' data-status' : ''}>${note}</small></div></div>`;
-  return `<div class="result-sheet miss"><div class="result-head" role="alert"><i>${icon('close', 24)}</i><div><b>${heard ? 'Ada kata yang keliru' : 'Ada kata yang terlewat'}</b><small>Di ${ayah}, yang ditandai merah</small></div></div>
+  return `<div class="result-sheet"><div class="result-head plain" role="alert"><i>${icon('close', 22)}</i><div><b>${heard ? 'Ada kata yang keliru' : 'Ada kata yang terlewat'}</b><small>Di ${ayah}, yang ditandai merah</small></div></div>
     <div class="compare"><div class="wrong"><small>Kamu baca</small>${heard ? `<p lang="ar" dir="rtl">${escapeHtml(heard)}</p>` : '<p class="missed">Tidak terdengar</p>'}</div><div class="right"><small>Yang benar</small><p lang="ar" dir="rtl">${ayahText({ words: [word.ref] })}</p></div></div>
-    ${guidePlaying ? turn('sound', `Dengarkan ${ayah} dulu`, 'Setelah ini giliranmu membaca')
-      : sessionActive ? turn('mic', `Baca ulang ${ayah} dari awal`, murojaahStatus)
-      : `<p class="mic-line" data-status>${murojaahStatus}</p><button class="btn-primary" data-mic>${icon('mic', 18)}Baca ulang ${ayah}</button>`}
+    <p class="mic-line" role="status" data-status>${murojaahStatus}</p>
+    <button class="btn-primary" data-mic>${icon('mic', 18)}Baca ulang ${ayah}</button>
     <div class="button-row plain"><button class="text-btn" data-guide aria-pressed="${guidePlaying}">${icon(guidePlaying ? 'stop' : 'sound', 18)}${guidePlaying ? 'Berhenti' : 'Dengar ayat'}</button><button class="text-btn" data-skip>${icon('skip', 18)}Lewati ayat</button></div></div>`;
 }
 function doneFoot() {
@@ -257,10 +255,9 @@ function doneFoot() {
     <div class="button-row wide-right"><button class="btn-secondary" data-restart>Ulangi</button><button class="btn-primary" data-close>Selesai</button></div></div>`;
 }
 
-// ── Dengar ayat yang keliru. Mikrofon dimatikan dulu supaya suara qari tidak ikut dinilai. ──
+// ── Dengar ayat yang keliru (mikrofonnya sudah mati, jadi suara qari tidak ikut dinilai) ──
 function playGuide() {
-  if (guidePlaying) { stopGuide(); startSession(); return; }
-  if (sessionActive) stopSession();
+  if (guidePlaying) { stopGuide(); renderMurojaahFoot(); return; }
   guidePlaying = true;
   guideAudio.src = getAudioUrl(murojaah.surah, allWords[retryCursor].ayahN);
   guideAudio.play().catch(() => {});
@@ -271,7 +268,7 @@ function guideEnded(message) {
   if (!guidePlaying) return;
   guidePlaying = false;
   if (message) showToast(message);
-  startSession();
+  renderMurojaahFoot();
 }
 guideAudio.addEventListener('ended', () => guideEnded());
 guideAudio.addEventListener('error', () => guideEnded('Suaranya belum bisa dimuat. Cek internetmu.'));
@@ -286,9 +283,9 @@ document.getElementById('murojaah-session').addEventListener('click', e => {
   const d = button.dataset;
   if ('close' in d) closeLayer();
   else if ('mode' in d) { murojaah.mode = murojaah.mode === 'uji' ? 'baca' : 'uji'; restartMurojaah(); }
-  else if ('mic' in d) { if (sessionActive) stopSession(); else startSession(); }
+  else if ('mic' in d) { stopGuide(); if (sessionActive) stopSession(); else startSession(); }
   else if ('restart' in d) restartMurojaah();
-  else if ('skip' in d) { const wasGuiding = guidePlaying; stopGuide(); skipForward(); if (wasGuiding && !murojaah.done) startSession(); }
+  else if ('skip' in d) { const fromRetry = retryMode && !sessionActive; stopGuide(); skipForward(); if (fromRetry && !murojaah.done) startSession(); }
   else if ('guide' in d) playGuide();
 });
 // Ketuk kata (atau nomor ayat) untuk mengintip sebentar. Memakai data-, karena mesin membaca nama kelasnya.
