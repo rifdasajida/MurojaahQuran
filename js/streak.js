@@ -233,7 +233,7 @@ function openStreakDetail() {
       ${lit ? '' : '<div class="detail-cta"><button class="btn-primary" onclick="startMurojaah()">Terangi dengan murojaah</button></div>'}
       <section class="detail-how"><h3>Cara menambah streak</h3><p>Baca minimal 1 ayat dari hafalan setiap hari, lewat salah satu ini:</p>
         <ul><li><b>Murojaah</b><span>1 ayat selesai dibaca</span></li><li><b>Hafalanku</b><span>1 setoran tersimpan</span></li><li><b>Sambung Ayat</b><span>1 soal dijawab</span></li></ul>
-        <p>Ulang Audio tidak dihitung, karena kamu hanya mendengarkan. Streak mulai lagi dari 0 kalau satu hari penuh terlewat.</p></section>
+        <p>Streak mulai lagi dari 0 kalau satu hari penuh terlewat.</p></section>
       <section id="detail-calendar">${detailCalendar()}</section>
       <div class="detail-stats"><div><b>${activeThisMonth} hari</b><span>Aktif di bulan ini</span></div><div><b>${best} hari</b><span>Streak terpanjang</span></div></div>
       <section><h3>Pencapaian</h3><div class="detail-badges">${STREAK_TARGETS.map(t =>
