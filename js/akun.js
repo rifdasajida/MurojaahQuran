@@ -228,6 +228,7 @@ async function deleteAccount() {
   sessionStorage.setItem('murajaah_auth_uid', '');
   currentUser = null; // sinkronisasi yang tertunda ikut berhenti
   drawCover('done');
+  await forgetPush(); // pengingat.js
   try { await sbClient.auth.signOut({ scope: 'local' }); } catch (e) {}
 }
 

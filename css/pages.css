@@ -377,6 +377,21 @@
 .circle-people > div > span:last-child { min-width: 0; }
 .circle-people b { display: block; font-size: 16px; letter-spacing: -.2px; overflow-wrap: anywhere; }
 .circle-people small { font-size: 13px; color: var(--muted); }
+.circle-people > div > span:nth-child(2) { flex: 1; min-width: 0; }
+.nudge-btn { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--accent); color: #fff; font: 700 14px var(--font); cursor: pointer; }
+@media (max-width: 350px) { .circle-people > div { gap: 8px; } .nudge-btn { padding: 0 10px; font-size: 13px; } }
+.nudge-btn.soft { background: #E3F5E9; color: var(--accent); }
+.nudge-sent { flex: none; font-size: 13px; font-style: normal; font-weight: 600; color: var(--muted); }
+.nudge-inbox > div { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.nudge-inbox b { display: block; font-size: 15px; letter-spacing: -.2px; }
+.nudge-inbox small { font-size: 13px; color: var(--muted); }
+.push-offer > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 14px; }
+.nudge-texts { display: grid; gap: 8px; margin-top: 14px; }
+.nudge-texts button { min-height: 52px; padding: 10px 16px; border: 1px solid var(--border); border-radius: 16px; background: #fff; color: var(--text); font-size: 15px; font-weight: 600; text-align: left; }
+.nudge-texts [aria-pressed=true] { border-color: var(--accent); background: #EAF6EF; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.install-steps { display: grid; gap: 14px; margin: 16px 0 4px; padding: 0; list-style: none; counter-reset: step; font-size: 15px; line-height: 1.4; }
+.install-steps li { display: flex; align-items: center; gap: 12px; counter-increment: step; }
+.install-steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #E3F0E8; color: var(--accent); font-size: 14px; font-weight: 800; }
 .circle-avatar { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #E3F0E8; color: var(--accent); font-size: 16px; font-weight: 800; }
 .circle-avatar.on { background: #FFCF5C; color: #3B2900; }
 .circle-avatar.paused { background: #EEF1EF; color: #5F7368; }

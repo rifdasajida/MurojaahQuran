@@ -1,0 +1,213 @@
+// ════════════════════════════════════════════════════════════
+//  INGATKAN & SEMANGATI, plus notifikasi push
+//  Teman yang notifikasinya aktif dikirimi push. Yang belum, lewat WhatsApp.
+//  Server: supabase/pengingat.sql dan supabase/functions/pengingat
+// ════════════════════════════════════════════════════════════
+// Sama dengan TEXTS di supabase/functions/pengingat/index.ts
+const NUDGE_TEXTS = {
+  ingat: ['Yuk murojaah, 5 menit saja', 'Lenteramu kami tunggu, ya', 'Semangat, pelan-pelan saja'],
+  semangat: ['Barakallahu fiik', 'Masyaa Allah, semangat terus', 'Senang murojaah bareng kamu'],
+};
+const NUDGE_LATER = 'murajaah_notif_nanti';
+
+let _nudge = null;        // isi nudge_state; null = belum dimuat atau fungsi servernya belum terpasang
+let _pushSaved = false;   // perangkat ini sudah terdaftar atas akun ini
+let _nudgeRequest = 0;
+
+async function loadNudges() {
+  const request = ++_nudgeRequest;
+  let data = null;
+  if (currentUser && _circle?.members.length > 1) {
+    try { data = await callCircle('nudge_state', { p_today: localDateStr() }); }
+    catch (e) { if (e.code !== 'PGRST202') console.warn('Pengingat gagal dimuat:', e); }
+  }
+  if (request !== _nudgeRequest) return;
+  _nudge = data;
+  if (data) await refreshPush();
+  drawCircle();
+}
+
+async function callSender(body) {
+  const { data, error } = await sbClient.functions.invoke('pengingat', { body });
+  if (error) throw error;
+  return data;
+}
+
+// ── Notifikasi di perangkat ini ──
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+// on | ask | install (iPhone harus dari Layar Utama) | blocked | none
+function pushStatus() {
+  if (!canPush()) return isIos() && !isInstalled() ? 'install' : 'none';
+  if (Notification.permission === 'denied') return 'blocked';
+  return Notification.permission === 'granted' && _pushSaved ? 'on' : 'ask';
+}
+
+const keyBytes = key => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function savePush(subscription) {
+  const { endpoint, keys } = subscription.toJSON();
+  await callCircle('push_save', { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth });
+  _pushSaved = true;
+}
+// Alamat push bisa berganti sendiri, jadi disimpan ulang sekali setiap aplikasi dibuka
+async function refreshPush() {
+  if (_pushSaved || !canPush() || Notification.permission !== 'granted') return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (subscription) await savePush(subscription);
+  } catch (e) { console.warn('Notifikasi belum tersambung:', e); }
+}
+
+async function turnOnPush() {
+  // Izin diminta paling awal: di iPhone harus langsung dari ketukan
+  if (await Notification.requestPermission() !== 'granted') {
+    showToast('Notifikasi belum diizinkan. Kamu bisa mengubahnya di pengaturan browser', 4000);
+    drawCircle();
+    return;
+  }
+  try {
+    const key = _nudge.key || (await callSender({ action: 'key' })).key;
+    await navigator.serviceWorker.register('/sw.js');
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription()
+      || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    await savePush(subscription);
+    showToast('Notifikasi sudah menyala');
+  } catch (e) {
+    console.warn('Notifikasi gagal dinyalakan:', e);
+    showToast('Belum berhasil. Cek koneksi, lalu coba lagi', 3500);
+  }
+  drawCircle();
+}
+
+// Dipanggil sebelum keluar akun, supaya pesan untuk akun ini tidak muncul di HP orang lain
+async function forgetPush() {
+  if (!canPush()) return;
+  const work = (async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return;
+    await Promise.allSettled([sbClient.rpc('push_forget', { p_endpoint: subscription.endpoint }), subscription.unsubscribe()]);
+  })().catch(() => {});
+  await Promise.race([work, new Promise(done => setTimeout(done, 2500))]);
+}
+
+// ── Tampilan di tab Teman ──
+const nudgeKind = m => m.read ? 'semangat' : 'ingat';
+function nudgeButton(m) {
+  const info = _nudge?.members[m.id];
+  if (!info?.allow || m.paused) return '';
+  if (info.sent.includes(nudgeKind(m))) return '<em class="nudge-sent">Terkirim</em>';
+  return `<button class="nudge-btn${m.read ? ' soft' : ''}" data-circle="nudge" data-to="${m.id}" aria-label="${m.read ? 'Semangati' : 'Ingatkan'} ${escapeHtml(m.name)}">${m.read ? 'Semangati' : 'Ingatkan'}</button>`;
+}
+
+function receivedNudges() {
+  if (!_nudge?.received.length) return '';
+  return `<section class="nudge-inbox"><h3>Pesan hari ini</h3>${_nudge.received.map(n =>
+    `<div><span class="circle-avatar on" aria-hidden="true">${escapeHtml([...n.name][0].toUpperCase())}</span><span><b>${NUDGE_TEXTS[n.kind][n.message]}</b><small>dari ${escapeHtml(n.name)}</small></span></div>`).join('')}</section>`;
+}
+
+function pushOffer() {
+  if (!_nudge?.allow) return '';
+  const status = pushStatus();
+  if (!['ask', 'install'].includes(status) || localStorage.getItem(NUDGE_LATER)) return '';
+  return `<section class="push-offer"><h3>Mau diingatkan teman?</h3><p>Nyalakan notifikasi, supaya pesannya langsung muncul di HP kamu.</p>
+    <div><button class="btn-secondary" data-circle="push-later">Nanti</button><button class="btn-primary" data-circle="${status === 'ask' ? 'push-on' : 'push-how'}">${status === 'ask' ? 'Nyalakan' : 'Lihat caranya'}</button></div></section>`;
+}
+
+// Kalau belum murojaah dan ada yang mengingatkan, kartu Beranda ikut memberi tahu
+function reminderNote() {
+  const reminder = _nudge?.received.find(n => n.kind === 'ingat');
+  return reminder && !circleMe().read ? `${escapeHtml(reminder.name)} mengingatkanmu murojaah` : '';
+}
+
+// ── Lembar ──
+function openNudgeSheet(id) {
+  const member = _circle.members.find(m => m.id === id);
+  const kind = nudgeKind(member), byPush = _nudge.members[id].push;
+  const texts = NUDGE_TEXTS[kind], name = escapeHtml(member.name);
+  let picked = 0;
+  openPickSheet({
+    title: `${kind === 'ingat' ? 'Ingatkan' : 'Semangati'} ${name}`,
+    note: byPush ? 'Muncul sebagai notifikasi di HP temanmu.' : `${name} belum menyalakan notifikasi, jadi kirim lewat WhatsApp.`,
+    body: `<div class="nudge-texts" role="group" aria-label="Pilih pesan">${texts.map((t, i) => `<button data-text="${i}" aria-pressed="${!i}">${t}</button>`).join('')}</div>`,
+    footer: byPush ? '<button class="btn-primary" data-send>Kirim</button>' : '<a class="btn-primary" data-wa target="_blank" rel="noopener">Kirim lewat WhatsApp</a>',
+    onClick: async (d, button) => {
+      if ('text' in d) {
+        picked = Number(d.text);
+        document.querySelectorAll('.nudge-texts button').forEach((b, i) => b.setAttribute('aria-pressed', i === picked));
+        setWhatsApp();
+      } else await whileBusy(button, () => sendNudge(member, picked));
+    },
+  });
+  const link = document.querySelector('.pick-sheet [data-wa]');
+  function setWhatsApp() {
+    if (link) link.href = `https://wa.me/?text=${encodeURIComponent(`${texts[picked]}\n${location.origin}`)}`;
+  }
+  setWhatsApp();
+  link?.addEventListener('click', () => sendNudge(member, picked, true));
+}
+
+// Pesannya juga dicatat di aplikasi, jadi temannya tetap melihat saat membuka Murajaah
+async function sendNudge(member, message, byWhatsApp = false) {
+  try {
+    const { recorded, pushed } = await callSender({ members: [member.id], message, today: localDateStr() });
+    closePickSheet();
+    if (!byWhatsApp) showToast(!recorded ? `${member.name} sudah kamu kirimi hari ini` : pushed ? `Terkirim ke ${member.name}` : `${member.name} akan melihatnya saat membuka aplikasi`);
+  } catch (e) {
+    console.warn('Pesan gagal terkirim:', e);
+    if (byWhatsApp) closePickSheet();
+    else showToast('Belum terkirim. Cek koneksi, lalu coba lagi', 3500);
+  }
+  loadCircle();
+}
+
+function openInstallSheet() {
+  openPickSheet({
+    title: 'Notifikasi di iPhone', note: 'iPhone hanya mengizinkan notifikasi dari ikon di Layar Utama.',
+    body: `<ol class="install-steps"><li><span>Ketuk tombol <b>Bagikan</b> di browser</span></li><li><span>Pilih <b>Tambah ke Layar Utama</b></span></li><li><span>Buka Murajaah dari ikonnya, lalu masuk lagi</span></li><li><span>Buka tab Teman dan ketuk <b>Nyalakan</b></span></li></ol>`,
+    footer: '<button class="btn-primary" data-ok>Mengerti</button>',
+    onClick: closePickSheet,
+  });
+}
+
+// Tetap bisa dinyalakan dari "Atur lingkaran" setelah memilih "Nanti"
+function pushRow() {
+  const status = pushStatus();
+  if (!_nudge?.allow || !['ask', 'install'].includes(status)) return '';
+  return `<button class="pick-row" data-push="${status}"><span><b>Nyalakan notifikasi</b><small>Pesan teman langsung muncul di HP ini</small></span>${icon('next', 18)}</button>`;
+}
+const allowNudgeRow = () => _nudge ? `<button class="switch-row" role="switch" aria-checked="${_nudge.allow}" data-allow><span><b>Boleh diingatkan</b><small>Teman bisa mengingatkan dan menyemangatimu, masing-masing sekali sehari.</small></span><i aria-hidden="true"></i></button>${pushRow()}` : '';
+async function toggleAllowNudge() {
+  const on = !_nudge.allow;
+  try {
+    await callCircle('nudge_allow', { p_on: on });
+    closePickSheet();
+    showToast(on ? 'Teman bisa mengingatkanmu lagi' : 'Teman tidak bisa mengingatkanmu');
+    await loadNudges();
+  } catch (e) { showToast('Belum berhasil. Cek koneksi, lalu coba lagi', 3500); }
+}
+
+const nudgeActions = {
+  nudge: button => openNudgeSheet(button.dataset.to),
+  'push-on': button => whileBusy(button, turnOnPush),
+  'push-how': openInstallSheet,
+  'push-later': () => { localStorage.setItem(NUDGE_LATER, '1'); drawCircle(); },
+};
+
+// ── Dibuka dari notifikasi ──
+let _openCircleLater = new URLSearchParams(location.search).get('buka') === 'teman';
+if (_openCircleLater) history.replaceState(history.state, '', location.pathname + location.hash);
+function openFromNotification() {
+  if (!_openCircleLater || !_circle) return;
+  _openCircleLater = false;
+  openCircle();
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if (e.data !== 'buka-teman' || !_circle) return;
+  closePickSheet();
+  openCircle();
+  loadCircle();
+});

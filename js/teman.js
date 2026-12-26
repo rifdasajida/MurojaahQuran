@@ -61,7 +61,11 @@ async function loadCircle() {
     const active = getActivityDates();
     const unsent = data ? [shiftDate(today, -1), today].filter(d => active.includes(d) && d >= data.joined_on && !data.my_days.includes(d)) : [];
     if (unsent.length) data = await callCircle('circle_checkin', { p_days: unsent, p_today: today });
-    if (request === _circleRequest && currentUser) setCircle(data);
+    if (request === _circleRequest && currentUser) {
+      setCircle(data);
+      openFromNotification(); // pengingat.js
+      loadNudges();
+    }
   } catch (e) {
     console.warn('Lingkaran gagal dimuat:', e);
     if (request !== _circleRequest) return;
@@ -140,7 +144,7 @@ function renderCircleCard() {
   const active = _circle && !alone;
   const { done, total } = active ? circleProgress() : {};
   const title = active ? escapeHtml(_circle.name) : alone ? 'Menunggu teman bergabung' : 'Murojaah bareng teman';
-  const note = active ? `${_circle.streak} hari streak bareng, ${total ? `${done} dari ${total} sudah murojaah` : 'semua sedang jeda'}`
+  const note = active ? reminderNote() || `${_circle.streak} hari streak bareng, ${total ? `${done} dari ${total} sudah murojaah` : 'semua sedang jeda'}`
     : alone ? 'Kirim undangannya lagi kalau perlu' : 'Saling jaga supaya tetap istiqomah';
   el.className = 'circle-card' + (active ? ' active' : '') + (active && _circle.members.length > 5 ? ' many' : '');
   el.innerHTML = `<button onclick="openCircle()">${active ? '' : `<i class="circle-mark">${friendsMark}</i>`}<span><b>${title}</b><small>${note}</small></span>${strokeIcon(ICON_NEXT, 16)}</button>${active ? circleRope(circleOrder(), true) : ''}`;
@@ -186,14 +190,14 @@ function circleTabParts() {
   const { done, total, todayDone } = circleProgress();
   const me = circleMe(), { streak, longest } = _circle;
   const people = circleOrder().filter(m => !m.me).map(m =>
-    `<div><span class="circle-avatar${m.paused ? ' paused' : m.read ? ' on' : ''}" aria-hidden="true">${escapeHtml([...m.name][0].toUpperCase())}</span><span><b>${escapeHtml(m.name)}</b><small>${memberStatus(m)}</small></span></div>`).join('');
+    `<div><span class="circle-avatar${m.paused ? ' paused' : m.read ? ' on' : ''}" aria-hidden="true">${escapeHtml([...m.name][0].toUpperCase())}</span><span><b>${escapeHtml(m.name)}</b><small>${memberStatus(m)}</small></span>${nudgeButton(m)}</div>`).join('');
   return [name,
     `${circleRope(circleOrder())}<div class="circle-streak"><b>${streak}</b><div><strong>hari streak bareng</strong><p>${total && done < total ? `${done} dari ${total} sudah murojaah. ` : ''}${circleMessage()}</p></div></div>`,
     `${me.paused ? `<section><h3>Kamu sedang jeda</h3><p>Streak bareng tetap aman sampai kamu kembali.</p>${button('resume', 'Lanjut lagi')}</section>`
       : pauseOn() ? `<section><h3>Jeda berlaku besok</h3><p>Murojaahmu hari ini tetap dihitung.</p>${button('resume', 'Batalkan jeda', 'secondary')}</section>`
       : me.read ? '' : buttons(button('start', 'Nyalakan lenteramu'))}
     ${!streak && longest && !todayDone ? `<section><h3>Kemarin terlewat, tidak apa-apa</h3><p>Streak bareng mulai lagi hari ini. Yang terpanjang tetap tersimpan: ${longest} hari.</p></section>` : ''}
-    <section class="circle-people">${people}</section>
+    ${receivedNudges()}<section class="circle-people">${people}</section>${pushOffer()}
     <section><div class="detail-target"><h3>Minggu ini</h3><small>Hari yang tercatat bareng</small></div>${weekRow(_circle.days, 'tercatat bareng')}${circleRule(total)}</section>
     ${buttons(_circle.members.length < CIRCLE_MAX ? button('invite', 'Ajak teman lain', 'secondary') : '', manage)}`];
 }
@@ -288,6 +292,7 @@ function openManageSheet() {
   openPickSheet({
     title: 'Atur lingkaran', note: escapeHtml(_circle.name),
     body: `<button class="switch-row" role="switch" aria-checked="${pauseOn()}" data-pause><span><b>Jeda dulu</b><small>Untuk haid, sakit, atau safar. Kalau hari ini sudah murojaah, jeda berlaku besok. Teman hanya melihat "Sedang jeda", tanpa alasannya. Streak pribadimu tetap berjalan seperti biasa.</small></span><i aria-hidden="true"></i></button>
+      ${allowNudgeRow()}
       ${isCircleHost() && _circle.members.length > 1 ? `<button class="pick-row" data-people><span><b>Keluarkan anggota</b><small>Kode undangan ikut diganti</small></span>${icon('next', 18)}</button>` : ''}
       <button class="text-btn danger wide" data-leave>Keluar dari lingkaran</button>`,
     onClick: async (d, button) => {
@@ -297,7 +302,13 @@ function openManageSheet() {
           closePickSheet();
           showToast(on ? (circleMe().paused ? 'Kamu sedang jeda. Streak bareng tetap aman' : 'Jeda berlaku besok. Hari ini tetap dihitung') : 'Alhamdulillah, lanjut lagi');
         }
-      } else if ('people' in d) openRemoveSheet();
+      } else if ('allow' in d) await whileBusy(button, toggleAllowNudge);
+      else if (d.push === 'install') openInstallSheet();
+      else if ('push' in d) {
+        await whileBusy(button, turnOnPush);
+        closePickSheet();
+      }
+      else if ('people' in d) openRemoveSheet();
       else openLeaveSheet();
     },
   });
@@ -425,5 +436,6 @@ document.getElementById('streak-detail').addEventListener('click', e => {
     resume: () => whileBusy(button, () => changeCircle('circle_pause', { p_on: false })),
     reload: () => whileBusy(button, loadCircle),
     login: () => { closeStreakScreens(false); openAuthModal(); },
-  })[action]();
+    ...nudgeActions, // pengingat.js
+  })[action](button);
 });

@@ -484,6 +484,7 @@ async function doLogout() {
     sessionStorage.setItem('murajaah_auth_uid', '');
   } catch(e) {}
   if (sbClient) {
+    await forgetPush(); // pengingat.js
     try { await sbClient.auth.signOut(); } catch(e) {}
   }
   currentUser = null;
