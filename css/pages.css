@@ -468,7 +468,7 @@
 #circle-invite :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 .sheet-body label.group-title { display: block; padding-bottom: 0; }
-.sheet-card > a.btn-primary { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.sheet-card > a:is(.btn-primary, .btn-secondary) { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .sheet-card > .btn-primary + .btn-secondary { margin-top: 8px; }
 .invite-card { margin-top: 12px; padding-bottom: 16px; border-radius: 20px; overflow: hidden; background: linear-gradient(var(--night-1), var(--night-3)); color: #fff; text-align: center; }
 .invite-card p { padding: 12px 20px 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }

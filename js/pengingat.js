@@ -164,7 +164,22 @@ function openNudgeSheet(id) {
   drawChoice();
   link?.addEventListener('click', e => {
     if (!needField('nudge-message', 'Tulis pesannya dulu')) return e.preventDefault();
-    sendNudge(member, kind, fieldValue('nudge-message'), true);
+    // Lembarnya diganti setelah WhatsApp terbuka: tautan yang sudah hilang tidak jadi dibuka
+    const message = fieldValue('nudge-message');
+    setTimeout(() => openWhatsAppCheck(member, kind, message, link.href));
+  });
+}
+
+// Web tidak bisa tahu pesannya jadi dikirim di WhatsApp atau tidak, jadi pengirimnya yang memastikan.
+// Selama belum dijawab "Sudah terkirim", tidak ada yang dicatat.
+function openWhatsAppCheck(member, kind, message, href) {
+  const name = escapeHtml(member.name);
+  openPickSheet({
+    title: 'Pesannya sudah terkirim?',
+    note: `Kalau tadi belum jadi, kirim lagi ke ${name}.`,
+    body: nudgeCard(kind, `<b${message.length > 45 ? ' class="long"' : ''}>${escapeHtml(message)}</b><small>Dari ${escapeHtml(circleMe().name)} untuk ${name}</small>`, ' writing'),
+    footer: `<button class="btn-primary" data-sent>Sudah terkirim</button><a class="btn-secondary" href="${escapeHtml(href)}" target="_blank" rel="noopener">Kirim lagi</a>`,
+    onClick: (d, button) => { if ('sent' in d) whileBusy(button, () => sendNudge(member, kind, message, true)); },
   });
 }
 
@@ -174,11 +189,11 @@ async function sendNudge(member, kind, message, byWhatsApp = false) {
     const { recorded, pushed } = await callSender({ members: [member.id], kind, message, today: localDateStr() });
     if (recorded && !byWhatsApp) await flyCard();
     closePickSheet();
-    if (!byWhatsApp) showToast(!recorded ? `Tidak terkirim. ${member.name} baru saja murojaah atau sudah kamu kirimi` : pushed ? `Terkirim ke ${member.name}` : `${member.name} akan melihatnya saat membuka aplikasi`);
+    if (byWhatsApp) showToast(recorded ? `Tercatat terkirim ke ${member.name}` : `Tidak dicatat. ${member.name} baru saja murojaah atau sudah kamu kirimi`);
+    else showToast(!recorded ? `Tidak terkirim. ${member.name} baru saja murojaah atau sudah kamu kirimi` : pushed ? `Terkirim ke ${member.name}` : `${member.name} akan melihatnya saat membuka aplikasi`);
   } catch (e) {
     console.warn('Pesan gagal terkirim:', e);
-    if (byWhatsApp) closePickSheet();
-    else showToast('Belum terkirim. Cek koneksi, lalu coba lagi', 3500);
+    showToast(`Belum ${byWhatsApp ? 'tercatat' : 'terkirim'}. Cek koneksi, lalu coba lagi`, 3500);
   }
   loadCircle();
 }
