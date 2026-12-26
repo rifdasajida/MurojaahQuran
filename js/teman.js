@@ -147,7 +147,7 @@ function renderCircleCard() {
   const active = _circle && !alone;
   const { done, total } = active ? circleProgress() : {};
   const title = active ? escapeHtml(_circle.name) : alone ? 'Menunggu teman bergabung' : 'Murojaah bareng teman';
-  const note = active ? reminderNote() || `${_circle.streak} hari streak bareng, ${total ? `${done} dari ${total} sudah murojaah` : 'semua sedang jeda'}`
+  const note = active ? reminderNote() || `${_circle.streak} hari streak bersama. ${!total ? 'Semua sedang jeda' : done ? `${done} orang sudah murojaah` : 'Belum ada yang murojaah'}`
     : alone ? 'Kirim undangannya lagi kalau perlu' : 'Saling jaga supaya tetap istiqomah';
   el.className = 'circle-card' + (active ? ' active' : '') + (active && _circle.members.length > 5 ? ' many' : '');
   el.innerHTML = `<button onclick="openCircle()">${active ? '' : `<i class="circle-mark">${friendsMark}</i>`}<span><b>${title}</b><small>${note}</small></span>${strokeIcon(ICON_NEXT, 16)}</button>${active ? circleRope(circleOrder(), true) : ''}`;
