@@ -21,7 +21,7 @@ function hafalanNote(h) {
   if (!h.checkedAyahs.length) return 'Belum ada ayat yang hafal';
   if (weak.length) return `<b class="warn-text">Perlu dilatih: ayat ${ayahRanges(weak)}</b>`;
   if (fresh) return `<b class="warn-text">Ayat ${fresh.from === fresh.to ? fresh.from : `${fresh.from}–${fresh.to}`} baru, ${daysSince(fresh.date) < 1 ? 'ulangi besok' : 'yuk diulang'}</b>`;
-  return h.lastReviewed ? `Diulang ${relativeDay(h.lastReviewed)}` : 'Belum pernah diulang';
+  return h.lastReviewed ? `Diulang ${relativeDay(h.lastReviewed)}` : 'Belum diulang';
 }
 
 // Ajakan masuk untuk tamu yang sudah punya hafalan; di halaman kosong cukup satu baris
@@ -35,18 +35,17 @@ const hafalanEmpty = () => `<div class="empty-state"><img src="img/hafalan-koson
 
 // Kartu surah yang belum selesai
 function learningCard(h) {
-  const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n), next = Math.max(0, ...h.checkedAyahs) + 1;
+  const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n);
   return `<div class="surah-card"><button class="surah-open" data-open="${n}" aria-label="${surahName(n)}, ${done} dari ${total} ayat. Lihat detail">
       <span><b>${n}. ${surahName(n)}</b><small>${done} dari ${total} ayat. ${hafalanNote(h)}</small></span>${icon('next', 18)}</button>${progressLine(h)}
-    <div class="button-row${done ? '' : ' single'}">${done ? `<button class="btn-secondary" data-review="${n}">Ulangi</button>` : ''}<button class="btn-primary" data-record="${n}">${
-      !done ? 'Mulai hafalan' : next <= total ? `Lanjut ayat ${next}` : 'Lengkapi ayat'}</button></div></div>`;
+    <div class="button-row${done ? '' : ' single'}">${done ? `<button class="btn-secondary" data-review="${n}">Murojaah</button>` : ''}<button class="btn-primary" data-record="${n}">${done ? 'Lanjut Setoran' : 'Mulai Setoran'}</button></div></div>`;
 }
 // Baris surah yang sudah hafal semua
 function completeRow(h) {
   const n = h.surahNum;
   return `<div class="surah-row"><button class="surah-open" data-open="${n}" aria-label="${surahName(n)}, semua ayat sudah hafal. Lihat detail"><span class="done-mark">${icon('check', 24)}</span>
       <span><b>${n}. ${surahName(n)}</b><small>${surahLength(n)} ayat. ${hafalanNote(h)}</small></span></button>
-    <button class="pill-btn" data-review="${n}" aria-label="Ulangi ${surahName(n)}">Ulangi</button></div>`;
+    <button class="pill-btn" data-review="${n}" aria-label="Murojaah ${surahName(n)}">Murojaah</button></div>`;
 }
 
 function hafalanListHtml(data) {
@@ -99,9 +98,9 @@ function hafalanDetailHtml(h) {
     <div class="page-sheet"><div class="section-head"><h3>Ayat yang hafal</h3><span>${complete ? 'Semua ayat' : done ? `Belum: ${ayahRanges(missing)}` : 'Belum ada'}</span></div>
       ${ayahGrid(h)}${weak.length ? `<p class="weak-note"><i></i>Ayat ${ayahRanges(weak)} perlu dilatih. Tandanya hilang setelah lancar di Murojaah.</p>` : ''}
       ${recordingList(h)}<button class="text-btn danger wide" data-remove>Hapus surah dari Hafalanku</button></div>
-    <div class="dock"><div class="button-row${complete || !done ? ' single' : ''}">${
-      complete ? '' : `<button class="${done ? 'btn-secondary' : 'btn-primary'}" data-record="${n}">${icon('plus', 18)}${done ? 'Tambah ayat' : 'Mulai hafalan'}</button>`}${
-      done ? `<button class="btn-primary" data-review="${n}">${icon('mic', 18)}Ulangi</button>` : ''}</div></div>`;
+    <div class="dock"><div class="button-row single">${complete
+      ? `<button class="btn-primary" data-review="${n}">${icon('mic', 18)}Murojaah</button>`
+      : `<button class="btn-primary" data-record="${n}">${icon('mic', 18)}Setor Ayat</button>`}</div></div>`;
 }
 
 function renderHafalankuList() {

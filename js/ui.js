@@ -157,3 +157,7 @@ function openSurahSheet(current, onPick) {
     onClick: d => { closePickSheet(); onPick(+d.surah); },
   });
 }
+
+// Garis fokus hanya untuk pemakai keyboard, bukan setelah ketukan atau klik
+addEventListener('pointerdown', () => document.documentElement.classList.add('by-touch'), true);
+addEventListener('keydown', () => document.documentElement.classList.remove('by-touch'), true);
