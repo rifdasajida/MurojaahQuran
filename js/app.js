@@ -1838,6 +1838,7 @@ function speechFailText(e) {
   return `Suaramu tidak tertangkap. ${tip}${reason ? ` (${reason})` : ''}`;
 }
 const SR_MAX_FAILURES = 3;
+const SR_READY_TEXT = 'Silakan mulai membaca';
 const SR_NOT_HEARD_MS = 8000;
 let srFailures = 0, srHeard = false, srNotHeardTimer = null, srNotHeard = false;
 function failSession(e){
@@ -1872,7 +1873,7 @@ function startSession(){
   },SR_NOT_HEARD_MS);
 
   window.srWarmingUp=true;
-  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)setDot('ok','Silakan mulai membaca');},_SR_WARMUP_MS);
+  setTimeout(()=>{window.srWarmingUp=false;if(sessionActive)setDot('ok',SR_READY_TEXT);},_SR_WARMUP_MS);
   setDot('rec','Sebentar, menyiapkan mikrofon');
   startRec();
   renderMurojaahFoot();
@@ -2087,6 +2088,7 @@ function hearReading(text,final,r){
     lostCount=settled.length||tokens.length<3?0:lostCount+1;
     finishAyahs(allWords[startCursor].ayahIndex);
   }
+  if(settled.length&&!final&&murojaahStatus===SR_READY_TEXT)setDot('rec','Mendengarkan bacaanmu…');
   if(settled.length)lastVerdictAt=Date.now();
   if(lostCount>1){ lastVerdictAt=Date.now(); setDot('',`Belum cocok dengan ayat ${allWords[cursor].ayahN}. Baca dari kata yang menyala, ya.`); }
   const next=allWords[Math.min(liveEnd,allWords.length-1)].ayahIndex;
