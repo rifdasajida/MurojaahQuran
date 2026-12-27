@@ -25,6 +25,7 @@ async function loadNudges() {
   _nudge = data;
   if (data) await refreshPush();
   drawCircle();
+  if (data) nudgesLoaded(); // pesan.js
 }
 
 async function callSender(body) {
@@ -109,15 +110,6 @@ function nudgeButton(m) {
 const cardStar = `<svg class="card-star" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".5"><polygon points="${STAR_POINTS}"/><polygon points="${STAR_POINTS}" transform="rotate(22.5 12 12) translate(2 2) scale(.833)"/><polygon points="${STAR_POINTS}" transform="translate(4.5 4.5) scale(.625)"/></svg>`;
 const nudgeCard = (kind, content, extra = '') => `<div class="nudge-card ${kind}${extra}">${cardStar}<div class="card-lantern">${lanternSvg(kind === 'apresiasi')}</div>${content}</div>`;
 
-// Apresiasi lebih dulu, lalu pengingat. Lebih dari satu = digeser.
-function receivedNudges() {
-  const list = _nudge ? [..._nudge.received].sort((a, b) => a.kind.localeCompare(b.kind)) : [];
-  if (!list.length) return '';
-  return `<section><div class="detail-target"><h3>Pesan hari ini</h3>${list.length > 1 ? `<small>${list.length} pesan</small>` : ''}</div>
-    <div class="nudge-cards"${list.length > 1 ? ' tabindex="0" role="group" aria-label="Pesan hari ini, bisa digeser"' : ''}>${list.map(n =>
-      nudgeCard(n.kind, `<b${n.message.length > 45 ? ' class="long"' : ''}>${escapeHtml(n.message)}</b><small>${n.kind === 'apresiasi' ? 'Apresiasi' : 'Pengingat'} dari ${escapeHtml(n.name)}</small>`)).join('')}</div></section>`;
-}
-
 function pushOffer() {
   if (!_nudge?.allow) return '';
   const status = pushStatus();
@@ -126,21 +118,14 @@ function pushOffer() {
     <div><button class="btn-secondary" data-circle="push-later">Nanti</button><button class="btn-primary" data-circle="${status === 'ask' ? 'push-on' : 'push-how'}">${status === 'ask' ? 'Nyalakan' : 'Lihat caranya'}</button></div></section>`;
 }
 
-// Kalau belum murojaah dan ada yang mengingatkan, kartu Beranda ikut memberi tahu
-function reminderNote() {
-  const from = (_nudge?.received || []).filter(n => n.kind === 'ingat').map(n => escapeHtml(n.name));
-  if (!from.length || circleMe().read) return '';
-  return `${from[0]}${from.length > 1 ? ` dan ${from.length - 1} teman lain` : ''} mengingatkanmu murojaah`;
-}
-
 // ── Lembar ──
 function openNudgeSheet(id) {
   const member = _circle.members.find(m => m.id === id);
-  const kind = nudgeKind(member), byPush = _nudge.members[id].push;
+  const kind = nudgeKind(member);
   const texts = NUDGE_TEXTS[kind], name = escapeHtml(member.name);
   openPickSheet({
     title: `${kind === 'ingat' ? 'Ingatkan' : 'Apresiasi'} ${name}`,
-    note: `${name} ${kind === 'ingat' ? 'belum' : 'sudah'} murojaah hari ini. ${byPush ? 'Pesanmu muncul sebagai notifikasi di HP-nya.' : 'Notifikasinya mati, jadi pesan baru terlihat saat aplikasinya dibuka.'}`,
+    note: `Pesanmu menunggu sampai ${name} membukanya.`,
     body: nudgeCard(kind, `<textarea id="nudge-message" maxlength="100" aria-label="Isi pesan" placeholder="Tulis pesanmu di sini">${texts[0]}</textarea><small>Dari ${escapeHtml(circleMe().name)} untuk ${name}</small>`, ' writing')
       + `<div class="nudge-texts" role="group" aria-label="Pilih pesan"><button data-own>${icon('edit', 18)}Tulis sendiri</button>${texts.map((t, i) => `<button data-text="${i}">${t}</button>`).join('')}</div>`,
     footer: '<button class="btn-primary" data-send>Kirim</button><a class="btn-secondary" data-wa target="_blank" rel="noopener">Kirim lewat WhatsApp</a>',
@@ -249,6 +234,7 @@ function openFromNotification() {
   if (!_openCircleLater || !_circle) return;
   _openCircleLater = false;
   openCircle();
+  openMessagesSoon(); // pesan.js
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   if (e.data === 'buka-simak') { // jangan menutup setoran atau simakan yang sedang jalan
@@ -259,5 +245,6 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
   if (e.data !== 'buka-teman' || !_circle) return;
   closePickSheet();
   openCircle();
+  openMessagesSoon();
   loadCircle();
 });
