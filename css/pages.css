@@ -617,3 +617,99 @@ button.finish-note { display: inline-flex; align-items: center; gap: 4px; min-he
 @keyframes light-up { 0% { opacity: 0; transform: scale(.2); } 60% { opacity: 1; transform: scale(1.25); } 100% { opacity: 1; transform: none; } }
 @media (max-height: 640px) { .finish h2 { margin-top: 14px; font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .finish, .finish * { animation: none !important; } }
+
+/* ── Minta disimak (simak.js) ── */
+.finish-ask { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 20px; padding: 0 20px; border: 1.5px solid rgba(255,217,120,.55); border-radius: 99px; background: none; color: #FFE3A0; font-size: 15px; font-weight: 700; animation: rise .5s 1.1s both; }
+.review-duo { position: relative; display: flex; }
+.review-duo .circle-avatar { width: 96px; height: 96px; border: 5px solid #0A3E29; font-size: 32px; }
+.review-duo .circle-avatar + .circle-avatar { margin-left: -20px; background: #E3F7EB; color: #0C4A31; }
+.review-duo i { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #4FAE7E; color: #06281B; }
+.review-cards { display: grid; gap: 14px; }
+.review-cards:empty { display: none; }
+.review-who { display: flex; align-items: center; gap: 12px; }
+.review-who > span:not(.circle-avatar) { flex: 1; min-width: 0; }
+.review-who b { display: block; font-size: 17px; font-weight: 700; line-height: 1.35; letter-spacing: -.3px; overflow-wrap: anywhere; }
+.review-who small { display: block; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.review-buttons { display: flex; gap: 8px; margin-top: 14px; }
+.review-buttons button { flex: 1; min-width: 0; min-height: 46px; margin: 0; padding: 0 10px; font-size: 15px; }
+.review-list h3 { margin-bottom: 10px; }
+.review-list .review-who + .review-who { margin-top: 14px; }
+.review-list .review-who > button { flex: none; width: auto; min-height: 46px; margin: 0; padding: 0 22px; font-size: 15px; }
+.review-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 6px 10px 0; padding: 6px 14px 6px 12px; border: 0; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 700; text-align: left; }
+.review-row > span:not(.circle-avatar) { flex: 1; min-width: 0; }
+.review-row .circle-avatar { width: 28px; height: 28px; font-size: 12px; }
+.review-lock { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.review-lock svg { flex: none; }
+.review-cancel { color: #A32020 !important; }
+.sheet-card:focus { outline: none !important; }
+.sheet-body:has([data-friend], [data-kind]) { margin: 0 -10px; padding: 0 10px; }
+.pick-row > .circle-avatar { flex: none; }
+.pick-row:is([data-friend], [data-kind]) { width: calc(100% + 20px); margin: 0 -10px; padding: 8px 10px; }
+
+#simak-session .night-head { flex: none; gap: 4px; }
+#simak-session .night-head b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#simak-session .night-head small { flex: none; padding-right: 4px; font-size: 14px; color: var(--night-text); }
+@media (max-width: 359px) { #simak-session .night-head { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 4px; } #simak-session .night-head button { grid-row: 1 / 3; } #simak-session .night-head small { line-height: 1.3; } }
+.simak-body { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+.simak-body > * { flex: none; }
+.simak-center { flex: 1; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; text-align: center; color: var(--night-text); }
+.simak-center h2 { font-size: 22px; letter-spacing: -.5px; color: #fff; }
+.simak-center button { width: auto; margin-top: 8px; padding: 0 26px; background: rgba(255,255,255,.13); color: #fff; }
+.simak-player { display: flex; align-items: center; gap: 12px; margin: 6px 16px 0; padding: 10px 12px 10px 10px; border-radius: 20px; background: rgba(255,255,255,.1); }
+.simak-player input { flex: 1; min-width: 0; height: 44px; accent-color: #FFD15C; }
+.simak-player small { font-size: 13px; font-variant-numeric: tabular-nums; color: #C3E2D2; }
+.simak-play { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border: 0; border-radius: 50%; background: #FFD15C; color: #3B2900; }
+.simak-rewind { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,255,255,.14); color: #fff; font-size: 13px; font-weight: 700; }
+.simak-hint { margin: 14px 28px 8px; font-size: 14px; text-align: center; text-wrap: balance; color: #C3E2D2; }
+.simak-paper { margin: 6px 16px 0; padding: 18px 12px 20px; border: 1.5px solid #C99A3A; border-radius: 18px; background: #FFF9EA; box-shadow: inset 0 0 0 6px #FFF9EA, inset 0 0 0 7.5px #E9CF92; text-align: center; color: var(--text); }
+.simak-paper > p { font: 28px/1.5 var(--font-ar); }
+.simak-paper > p + p { margin-top: 4px; }
+.simak-word { position: relative; display: inline-block; max-width: 100%; padding: 3px 4px 5px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: 28px/1.75 var(--font-ar) !important; }
+.simak-word.on { background: #FFD9CC; color: #8E2A12; box-shadow: inset 0 -3px #E2603E; }
+.simak-word.now { background: #FFE7A3; }
+.simak-paper .simak-word:focus-visible { outline-color: #2F9E68; outline-offset: 0; }
+.simak-word sup { position: absolute; left: -6px; top: -2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #B83A1B; color: #fff; font: 700 11px/1 var(--font); }
+.ayah-end { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 3px; border: 1.5px solid #C99A3A; border-radius: 12px; font: 700 12px/1 var(--font); vertical-align: middle; color: #7A5A12; }
+.simak-notes { display: grid; gap: 8px; margin: 14px 16px; }
+.simak-notes h3 { padding-left: 4px; font-size: 15px; }
+.simak-note { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 16px 8px 12px; border: 0; border-radius: 18px; background: #FFF3D6; color: #3B2900; text-align: left; }
+.simak-note > i { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #B83A1B; color: #fff; font-size: 13px; font-style: normal; font-weight: 700; }
+.simak-note > span { flex: 1; min-width: 0; }
+.simak-note b { display: block; font-size: 15px; }
+.simak-note small { display: block; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; color: #6B5520; }
+.simak-note small.with-voice { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-weight: 700; }
+.simak-note strong { flex: none; max-width: 45%; font: 400 24px/1.8 var(--font-ar); color: #8E2A12; }
+.simak-note > svg { flex: none; color: #6B5520; }
+.simak-note.tall { flex-wrap: wrap; padding: 12px 14px; }
+.simak-note.tall > div { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.simak-note.tall > div button { display: flex; align-items: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 0 16px 0 12px; border: 0; border-radius: 99px; background: #fff; color: #3B2900; font-size: 14px; font-weight: 700; }
+.simak-note.tall svg { flex: none; }
+.simak-note.tall :focus-visible { outline-color: #2F9E68; }
+.simak-from { display: flex; align-items: center; gap: 14px; margin: 8px 20px 14px; }
+.simak-from h2 { font-size: 22px; line-height: 1.25; letter-spacing: -.6px; text-wrap: balance; }
+.simak-foot { position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: auto; padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, #0F5A3B 30%); }
+.simak-foot button { flex: none; width: auto; min-height: 54px; margin: 0; }
+.simak-foot .btn-primary { flex: 1 1 0; min-width: 0; padding: 0 12px; background: #FFD15C; color: #3B2900; }
+.simak-foot .btn-secondary { padding: 0 26px; background: #2F6E54; color: #fff; }
+
+.note-word { margin-top: 4px; font: 34px/1.9 var(--font-ar); text-align: center; color: var(--accent); }
+.note-field { display: block; margin-top: 14px; font-size: 14px; font-weight: 700; }
+.note-field textarea { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; border: 0; border-radius: 16px; background: #F1F6F3; color: var(--text); font: 500 16px/1.5 var(--font); resize: none; }
+.note-field textarea:focus { outline: 2px solid var(--accent); }
+.note-voice { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 10px; padding: 0 6px 0 8px; border: 0; border-radius: 16px; background: #F1F6F3; font-size: 15px; }
+.note-voice b { flex: 1; font-weight: 700; }
+.note-voice span { font-variant-numeric: tabular-nums; color: var(--muted); }
+.note-voice .simak-play { width: 42px; height: 42px; }
+.note-voice.add { justify-content: center; gap: 8px; border: 1.5px dashed #9DB5A8; background: none; color: var(--accent); font-weight: 700; }
+.note-voice.on { padding-left: 18px; background: #FFE9E3; }
+.note-voice.on > i { width: 12px; height: 12px; border-radius: 50%; background: #D23F1F; animation: recording-dot 1s infinite alternate; }
+.note-voice.on button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: #B83A1B; color: #fff; font-weight: 700; }
+@keyframes recording-dot { to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .note-voice.on > i { animation: none; } }
+@media (max-height: 700px) {
+  .pick-row[data-kind] { min-height: 46px; padding-block: 4px; }
+  .note-word { margin-top: 0; font-size: 25px; line-height: 1.8; }
+  .note-field { margin-top: 8px; }
+  .note-field textarea { height: 48px; }
+  .note-voice { min-height: 50px; margin-top: 8px; }
+}

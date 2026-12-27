@@ -376,7 +376,7 @@ function showConfirm(opts = {}) {
 // ════════════════════════════════════════════════════════════
 // Hapus data milik user dari perangkat ini (logout / ganti akun)
 function clearLocalUserData() {
-  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_menghafal', 'murajaah_hafal_terakhir', 'murajaah_last_play', 'murajaah_logged_in_marker']
+  ['murajaah_hafalanku', 'murajaah_hafalanku_dirty', 'murajaah_activity_dates', 'murajaah_setoran', 'murajaah_menghafal', 'murajaah_hafal_terakhir', 'murajaah_last_play', 'murajaah_simak_tunggu', 'murajaah_logged_in_marker']
     .forEach(k => localStorage.removeItem(k));
 }
 
@@ -781,6 +781,7 @@ function calcActivityStreak() {
 
 async function refreshBeranda() {
   renderHomeHero();
+  renderReviewCards(); // simak.js
   renderCircleCard();
   renderCalendar(getActivityDates());
 }
@@ -1219,6 +1220,7 @@ async function deleteAudioFiles(urls) {
     if (error) throw error;
     // Tanpa izin DELETE, Storage membalas sukses dengan daftar kosong
     if ((data || []).length < paths.length) throw new Error('Sebagian file tidak terhapus (cek policy DELETE di Storage)');
+    forgetReviews(paths); // simak.js
     return true;
   } catch (e) {
     console.warn('Hapus rekaman gagal:', e);

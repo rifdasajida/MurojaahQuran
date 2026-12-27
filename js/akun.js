@@ -179,7 +179,7 @@ async function downloadRecordings() {
       const { data, error } = await sbClient.storage.from(AUDIO_BUCKET).download(`${currentUser.id}/${file}`);
       if (error) throw error;
       const audio = await withRealAudioType(data);
-      const base = labels[file] || file.replace(/\.\w+$/, '');
+      const base = labels[file] || (file.startsWith('simak_') ? 'Catatan suara untuk teman' : '') || file.replace(/\.\w+$/, '');
       const ext = audio.type.startsWith('audio/mp4') ? 'm4a' : 'webm';
       let name = `${base}.${ext}`;
       for (let i = 2; used.has(name); i++) name = `${base} (${i}).${ext}`;

@@ -47,23 +47,23 @@ let finishSeen = false; // halaman streak sesudahnya tidak perlu mengulang cerit
 // "Lanjut" kalau sesudah ini masih ada halaman streak
 const finishLabel = () => _celebrationPending ? 'Lanjut' : 'Selesai';
 // buttons = [[tulisan, yang dijalankan], …], yang pertama jadi tombol utama. onNote = catatannya bisa ditekan.
-function showFinish(root, { art, kicker = '', title, note = '', extra = '', buttons, onNote, party = false }) {
+function showFinish(root, { art, kicker = '', title, note = '', extra = '', buttons, onNote, ask, party = false, quiet = false }) {
   hideFinish(root);
   [...root.children].forEach(el => { el.inert = true; });
   const el = document.createElement('div');
   el.className = 'finish';
   el.innerHTML = `${muqarnas}<div class="finish-body">${art}<div role="status"><h2>${kicker ? `<small>${kicker}</small>` : ''}${title}</h2>${
-    onNote ? `<button class="finish-note" data-note>${note}${icon('next', 15)}</button>` : note ? `<p class="finish-note">${note}</p>` : ''}${extra ? `<p class="finish-extra">${extra}</p>` : ''}</div></div>
+    onNote ? `<button class="finish-note" data-note>${note}${icon('next', 15)}</button>` : note ? `<p class="finish-note">${note}</p>` : ''}${extra ? `<p class="finish-extra">${extra}</p>` : ''}</div>${ask ? `<button class="finish-ask" data-ask>${icon('ear', 20)}Minta teman menyimak</button>` : ''}</div>
     <div class="finish-actions">${buttons.map(([label], i) => `<button class="${i ? 'btn-secondary' : 'btn-primary'}" data-do="${i}">${label}</button>`).join('')}</div>${party ? confettiHtml(1.2) : ''}`;
   el.addEventListener('click', e => {
     const button = e.target.closest('button');
     e.stopPropagation(); // tombolnya bukan milik layar di bawahnya
     if (!button) return;
-    if ('note' in button.dataset) onNote(); else buttons[button.dataset.do][1]();
+    if ('note' in button.dataset) onNote(); else if ('ask' in button.dataset) ask(); else buttons[button.dataset.do][1]();
   });
   root.append(el);
   finishSeen = true;
-  playFinishSound(party);
+  if (!quiet) playFinishSound(party);
   el.querySelector('.btn-primary').focus({ preventScroll: true });
 }
 function hideFinish(root) {
@@ -103,13 +103,14 @@ function setoranFinish({ surah, from, to, before, extra }) {
   const first = h.recordings.map(r => (r.date || '').slice(0, 10)).filter(Boolean).sort()[0];
   const range = from === to ? from : `${from} sampai ${to}`;
   const since = first && first < localDateStr() ? `, dari ${longDate(first)} sampai hari ini` : '';
+  const buttons = done ? [[finishLabel(), closeLayer]] : [[`Lanjut ayat ${firstUnlearned(surah)}`, () => learnAgain(surah)], ['Selesai dulu', closeLayer]];
   showFinish(learnRoot, {
     art: added && !done ? shamsa({ total, old: before, now, inside: newInside(added) }) : shamsa({ total, now, inside: surahInside(surah) }),
     ...(!added ? { kicker: 'Alhamdulillah', title: `Hafalan ${nameNoBreak(surah)}<br>makin kuat`, note: `Ayat ${range} sudah disetor lagi` }
       : done ? { title: `Masyaa Allah, kamu hafal surah ${nameNoBreak(surah)}`, note: `${total} ayat${since}`, party: true }
       : { title: `${added} ayat masuk hafalanmu`, note: total - now > 20 ? `${now} ayat ${surahName(surah)} sudah kamu hafal` : `${surahName(surah)} tinggal ${total - now} ayat lagi` }),
-    extra,
-    buttons: done ? [[finishLabel(), closeLayer]] : [[`Lanjut ayat ${firstUnlearned(surah)}`, () => learnAgain(surah)], ['Selesai dulu', closeLayer]],
+    extra, buttons,
+    ask: finishReview(surah, h.recordings.at(-1), buttons), // simak.js
   });
 }
 

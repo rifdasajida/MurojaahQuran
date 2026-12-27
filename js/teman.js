@@ -65,6 +65,7 @@ async function loadCircle() {
       setCircle(data);
       openFromNotification(); // pengingat.js
       loadNudges();
+      loadReviews(); // simak.js
     }
   } catch (e) {
     console.warn('Lingkaran gagal dimuat:', e);
@@ -124,7 +125,7 @@ function circleRule(total) {
   return `<div class="circle-rule"><div aria-hidden="true">${Array.from({ length: total }, (_, i) => smallLantern(i < total - skip)).join('')}</div>
     <span><b>${skip ? `Boleh terlewat ${skip} orang` : 'Semua perlu murojaah'}</b><small>Yang jeda tidak dihitung</small></span></div>`;
 }
-const circlePrivacy = `<p class="circle-privacy">${icon('info', 16)}<span>Surah dan rekamanmu tidak terlihat teman</span></p>`;
+const circlePrivacy = `<p class="circle-privacy">${icon('info', 16)}<span>Surah dan rekamanmu tidak terlihat teman, kecuali yang kamu kirim untuk disimak</span></p>`;
 // Dua api berdampingan, bentuknya sama dengan api di lentera
 const twoFlames = `<svg aria-hidden="true" viewBox="0 0 68 84">${[['45 70) rotate(8) scale(1.05', '#FFC83D'], ['25 76) rotate(-6) scale(1.25', '#FF9600']].map(([place, color]) =>
   `<g transform="translate(${place}) translate(-85 -172)"><path d="${FLAME_OUTER}" fill="${color}" stroke="#fff" stroke-width="7" paint-order="stroke"/><path d="${FLAME_INNER}" fill="#FFF3C9"/></g>`).join('')}</svg>`;
@@ -201,7 +202,7 @@ function circleTabParts() {
       : pauseOn() ? `<section><h3>Jeda berlaku besok</h3><p>Murojaahmu hari ini tetap dihitung.</p>${button('resume', 'Batalkan jeda', 'secondary')}</section>`
       : me.read ? '' : buttons(button('start', 'Nyalakan lenteramu'))}
     ${!streak && longest && !todayDone ? `<section><h3>Kemarin terlewat, tidak apa-apa</h3><p>Streak bareng mulai lagi hari ini. Yang terpanjang tetap tersimpan: ${longest} hari.</p></section>` : ''}
-    ${receivedNudges()}<section class="circle-people"><h3>Anggota</h3>${people}</section>${pushOffer()}
+    ${receivedNudges()}${reviewList()}<section class="circle-people"><h3>Anggota</h3>${people}</section>${pushOffer()}
     <section><div class="detail-target"><h3>Minggu ini</h3><small>Hari yang tercatat bareng</small></div>${weekRow(_circle.days, 'tercatat bareng')}${circleRule(total)}</section>
     ${buttons(_circle.members.length < CIRCLE_MAX ? button('invite', 'Ajak teman lain', 'secondary') : '', manage)}`];
 }
@@ -417,7 +418,7 @@ function drawInvitation(title, field, button, invite) {
   const people = [{ name: invite?.host || 'Teman', read: true }, ...(invite?.count > 1 ? [{ name: invite.count === 2 ? '1 teman' : `${invite.count - 1} teman`, read: true }] : []), { me: true }];
   el.innerHTML = `<div class="invite-body"><div aria-hidden="true">${rope(people.map((m, i) => hanging(m, i, people.length)))}</div><h2>${title}</h2>
     <p>Murojaah di tempat masing-masing, lentera menyala bareng.</p>${field}
-    <ul><li><b>Yang terlihat teman</b>Namamu, sudah murojaah atau belum hari ini, dan sedang jeda atau tidak</li><li><b>Yang tetap milikmu</b>Surah, rekaman, dan hasil cek</li></ul></div>
+    <ul><li><b>Yang terlihat teman</b>Namamu, sudah murojaah atau belum hari ini, dan sedang jeda atau tidak</li><li><b>Yang tetap milikmu</b>Surah, rekaman, dan hasil cek, kecuali rekaman yang kamu kirim untuk disimak</li></ul></div>
     <div class="done-actions">${button}<button class="btn-secondary" data-later>Nanti dulu</button></div>`;
   openStreakScreen(el);
   el.scrollTop = 0;
@@ -443,6 +444,8 @@ document.getElementById('circle-invite').addEventListener('click', async e => {
 });
 
 document.getElementById('streak-detail').addEventListener('click', e => {
+  const simakButton = e.target.closest('[data-simak]');
+  if (simakButton) { runReviewAction(simakButton); return; } // simak.js
   const action = e.target.closest('[data-circle]')?.dataset.circle;
   if (!action) return;
   const button = e.target.closest('button');

@@ -242,14 +242,20 @@ const nudgeActions = {
 };
 
 // ── Dibuka dari notifikasi ──
-let _openCircleLater = new URLSearchParams(location.search).get('buka') === 'teman';
-if (_openCircleLater) history.replaceState(history.state, '', location.pathname + location.hash);
+const openedWith = new URLSearchParams(location.search).get('buka'); // teman | simak (kartunya sudah ada di Beranda)
+let _openCircleLater = openedWith === 'teman';
+if (openedWith) history.replaceState(history.state, '', location.pathname + location.hash);
 function openFromNotification() {
   if (!_openCircleLater || !_circle) return;
   _openCircleLater = false;
   openCircle();
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if (e.data === 'buka-simak') { // jangan menutup setoran atau simakan yang sedang jalan
+    if (!document.querySelector('.night-screen.open')) navTo('beranda');
+    loadReviews(); // simak.js
+    return;
+  }
   if (e.data !== 'buka-teman' || !_circle) return;
   closePickSheet();
   openCircle();
