@@ -215,6 +215,10 @@ function countLearnRead() {
 }
 
 // ── Membaca lewat mikrofon ──
+// Sebagian HP Android hanya memberi mikrofon ke satu pemakai: selama merekam, pengenal suaranya ditolak.
+// true = sudah terbukti di HP ini, jadi setoran berikutnya tidak direkam sampai aplikasinya dibuka lagi.
+let micSolo = false;
+const MIC_FREE_MS = 500; // jeda sampai mikrofonnya benar-benar dilepas perekam
 async function startTake() {
   stopLearning();
   const l = learn, [from, to] = checkRange(l);
@@ -227,7 +231,7 @@ async function startTake() {
   renderLearning();
   // Murojaah terakhir sekalian direkam untuk riwayat setoran. Rekam dulu, baru dengarkan:
   // kalau dibalik, kata pertama sering tidak tertangkap.
-  if (isLastCheck(l)) await startTakeRecorder(take);
+  if (isLastCheck(l) && !micSolo) await startTakeRecorder(take);
   if (l.take === take && learn === l) listenTake(take);
 }
 const takeOn = take => learn?.take === take && take.phase !== 'done';
@@ -254,6 +258,16 @@ async function startTakeRecorder(take) {
 function stopTakeRecorder(take) {
   if (take.recorder && take.recorder.state !== 'inactive') take.recorder.stop();
 }
+// Cek bacaan didahulukan: lepas mikrofon dari perekam, lalu dengarkan lagi
+// busy = pengenal suaranya ditolak, bukan cuma tidak mendengar apa-apa
+async function listenAlone(take, busy) {
+  const recording = take.recording;
+  Object.assign(take, { recording: null, alone: true, busy, fails: 0, phase: 'wait' });
+  renderLearning();
+  stopTakeRecorder(take);
+  await recording;
+  learnTimer = setTimeout(() => { if (takeOn(take)) listenTake(take); }, MIC_FREE_MS);
+}
 function stopTake(take) {
   const r = take.rec;
   take.rec = null;
@@ -277,6 +291,7 @@ function listenTake(take) {
     take.phase = 'live';
     heard = true;
     take.quiet = take.fails = 0;
+    if (take.busy) micSolo = true;
     take.interim = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const res = e.results[i];
@@ -288,22 +303,26 @@ function listenTake(take) {
   r.onerror = e => {
     if (take.rec !== r || isSilence(e, startedAt)) return;
     take.fails = (take.fails || 0) + 1;
-    if (speechErrorText(e.error) || take.fails >= SR_MAX_FAILURES) problem = speechFailText(e); else retry = true;
+    // Mikrofon yang baru dilepas perekam kadang belum siap: coba lagi dulu
+    const freeing = take.alone && e.error === 'audio-capture' && take.fails < SR_MAX_FAILURES;
+    if (freeing) retry = true;
+    else if (speechErrorText(e.error) || take.fails >= SR_MAX_FAILURES) problem = speechFailText(e); else retry = true;
   };
   r.onend = () => {
     if (take.rec !== r || !takeOn(take)) return;
     take.rec = null;
     // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
     if (take.interim.trim()) { hearFinal(take, [take.interim]); take.interim = ''; if (afterHeard(take)) return; }
+    if (problem && take.recording) { listenAlone(take, true); return; }
     if (problem) { endTake(take, problem); return; }
     if (!heard && !retry) {
       take.quiet++;
-      // Di sebagian HP, merekam membuat pengenal suaranya tidak dapat suara: cek bacaan didahulukan
-      if (take.recording && take.cursor === take.first) { stopTakeRecorder(take); take.recording = null; }
       if (take.quiet >= LEARN_QUIET) { finishTake(take); return; }
+      // Di HP lain pengenal suaranya tidak ditolak, tapi tidak dapat suara
+      if (take.recording && take.cursor === take.first) { listenAlone(take); return; }
     }
     take.rounds = (take.rounds || 0) + 1; // kata pertama sesudah mikrofon menyala lagi bisa hilang
-    learnTimer = setTimeout(() => { if (takeOn(take)) listenTake(take); }, _SR_RESTART_DELAY);
+    learnTimer = setTimeout(() => { if (takeOn(take)) listenTake(take); }, retry && take.alone ? MIC_FREE_MS : _SR_RESTART_DELAY);
   };
   try { r.start(); } catch (e) { take.rec = null; endTake(take, 'Mikrofon gagal dinyalakan. Ketuk lagi untuk mencoba.'); }
 }
@@ -483,6 +502,7 @@ function learnTexts() {
     take?.phase === 'wait' ? 'Tunggu, menyiapkan mikrofon…' : take ? (take.cursor > take.first ? 'Mendengarkan bacaanmu…' : 'Silakan mulai membaca')
     : micNote || (step !== 'gabung' && peek.size ? 'Lihat sebentar, lalu tutup lagi.'
     : !learnMic ? (last ? 'Ketuk centang untuk simpan tanpa rekaman.' : 'Kalau sudah bisa, ketuk centang.')
+    : last && micSolo ? 'Di HP ini hafalanmu tersimpan tanpa rekaman.'
     : last ? `Bacaanmu ikut direkam untuk riwayat setoran.${join ? ' Lupa? Ketuk ayatnya.' : ''}`
     : join ? 'Ketuk mikrofon. Lupa? Ketuk ayatnya.' : 'Ketuk mikrofon, lalu mulai baca.')];
 }
