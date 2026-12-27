@@ -9,8 +9,7 @@ ICONS.lock = '<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 1
 
 const MISTAKES = ['Salah baca', 'Ada yang terlewat', 'Panjang pendeknya'];
 const VOICE_MAX = 30;       // detik, catatan suara penyimak
-const MARK_LEAD = 3;        // kata biasanya diketuk sesaat setelah terdengar
-const SNIPPET = 6;          // detik potongan bacaan yang diputar dari hasil simakan
+const MARK_LEAD = 3;        // detik sebelum katanya: biasanya diketuk sesaat setelah terdengar
 const REVIEW_LATE = 2;      // hari tanpa balasan sebelum ditawari teman lain
 const REVIEW_WAIT = 'murajaah_simak_tunggu'; // { id: tanggal "Tunggu dulu" }
 
@@ -245,7 +244,11 @@ async function loadSimak() {
     const [text, audio] = await Promise.all([loadDynamicSurah(s.review.surah), downloadReviewAudio(s.review.path).catch(e => { if (s.mode === 'simak') throw e; })]);
     if (simak !== s) return;
     s.ayahs = text.ayahs.slice(s.review.from - 1, s.review.to);
-    if (audio) simakAudio.src = simakUrl(audio);
+    if (audio) {
+      simakAudio.src = simakUrl(audio);
+      voicedFrames(audio).then(frames => { s.frames = frames; });
+    }
+    s.hasAudio = !!audio;
     s.length = s.review.seconds || 1;
     s.state = 'ready';
     // Dimuat duluan: iPhone hanya mau memutar suara yang sudah siap saat diketuk
@@ -268,6 +271,45 @@ function simakUrl(blob) {
   return url;
 }
 
+// ── Letak kata di rekaman ──
+const FRAME = .05; // detik
+// Berapa detik suara yang sudah terdengar sampai tiap potongan waktu; jeda tidak dihitung. null kalau tidak bisa dibaca
+async function voicedFrames(blob) {
+  try {
+    const data = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer());
+    const samples = data.getChannelData(0), size = Math.round(data.sampleRate * FRAME), levels = [];
+    for (let i = 0; i < samples.length; i += size) {
+      let sum = 0;
+      for (let k = i; k < Math.min(i + size, samples.length); k++) sum += samples[k] ** 2;
+      levels.push(Math.sqrt(sum / size));
+    }
+    const loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * .95)] * .12;
+    let heard = 0;
+    return levels.map(level => heard += level > loud ? 1 : 0);
+  } catch (e) { return null; }
+}
+// Perkiraan detik sebuah kata: bagian huruf sebelum kata itu, dicocokkan dengan bagian suara di rekaman
+function wordTime(ayah, word) {
+  const letters = w => w.replace(/[^\u0621-\u064A\u0671]/g, '').length;
+  let before = 0, total = 0;
+  simak.ayahs.forEach(a => a.words.forEach((w, i) => {
+    if (a.n < ayah || (a.n === ayah && i < word)) before += letters(w);
+    total += letters(w);
+  }));
+  const share = before / total, frames = simak.frames, heard = frames?.at(-1);
+  return heard ? Math.max(0, frames.findIndex(n => n > share * heard)) * FRAME : share * simak.length;
+}
+// Posisi pemutar saat katanya diketuk hanya dipakai kalau masuk akal; 0 = pakai perkiraan
+function markTime(ayah, word, playing) {
+  const now = simakAudio.currentTime, far = Math.abs(now - wordTime(ayah, word));
+  return far <= (playing ? Math.max(10, simak.length * .15) : 4) ? Math.max(0, now - MARK_LEAD) : 0;
+}
+function noteTime(note) {
+  // Beberapa kata dengan waktu yang sama persis ditandai saat rekamannya dijeda
+  const known = note.at && !simak.notes.some(n => n !== note && n.at === note.at);
+  return known ? note.at : Math.max(0, wordTime(note.ayah, note.word) - MARK_LEAD);
+}
+
 const sortNotes = notes => notes.sort((a, b) => a.ayah - b.ayah || a.word - b.word);
 const noteWord = n => ayahText({ words: [simak.ayahs.find(a => a.n === n.ayah)?.words[n.word] || ''] });
 // Kata yang diberi catatan bernomor sama dengan daftarnya
@@ -278,6 +320,7 @@ function simakPaper(tappable) {
     return tappable ? `<button class="${look}" data-word="${a.n}-${i}">${text}</button>` : `<span class="${look}">${text}</span>`;
   }).join(' ')} <span class="ayah-end" lang="id">${a.n}</span></p>`).join('')}</div>`;
 }
+const simakPlayer = () => `<div class="simak-player"><button class="simak-play" data-play></button><input type="range" min="0" max="${simak.length}" step="any" data-seek aria-label="Posisi rekaman"><small></small><button class="simak-rewind" data-rewind aria-label="Mundur 5 detik">−5</button></div>`;
 const smallPlay = on => icon(on ? 'pause' : 'play', 15);
 function renderSimak() {
   const { mode, review: r, state, notes, busy } = simak, hearing = mode === 'simak', name = escapeHtml(r.name), [, range] = reviewRange(r).split(' ayat ');
@@ -285,11 +328,11 @@ function renderSimak() {
   const head = `<div class="night-head"><button class="icon-btn" data-back aria-label="Tutup">${icon('close')}</button><b>${hearing ? `Simak ${name}` : 'Hasil simakan'}</b><small>${surahName(r.surah)}, ayat ${range}</small></div>`;
   let body;
   if (state !== 'ready') body = `<div class="simak-center">${state === 'load' ? '<p role="status">Memuat rekaman…</p>' : '<h2>Rekamannya belum bisa dimuat</h2><p>Cek internetmu, lalu coba lagi.</p><button class="btn-secondary" data-reload>Coba lagi</button>'}</div>`;
-  else if (hearing) body = `<div class="simak-player"><button class="simak-play" data-play></button><input type="range" min="0" max="${simak.length}" step="any" data-seek aria-label="Posisi rekaman"><small></small><button class="simak-rewind" data-rewind aria-label="Mundur 5 detik">−5</button></div>
+  else if (hearing) body = `${simakPlayer()}
     <p class="simak-hint">Ada yang keliru? Ketuk katanya untuk memberi catatan</p>${simakPaper(true)}
     ${notes.length ? `<div class="simak-notes"><h3>Catatanmu</h3>${notes.map((n, i) => `<button class="simak-note" data-note="${i}" aria-label="Ubah catatan ${i + 1}, ${MISTAKES[n.kind]}"><i>${i + 1}</i><span><b>${MISTAKES[n.kind]}</b>${n.text ? `<small>${escapeHtml(n.text)}</small>` : ''}${n.seconds ? `<small class="with-voice">${icon('mic', 14)}Suara ${clock(n.seconds)}</small>` : ''}</span><strong lang="ar" dir="rtl">${noteWord(n)}</strong>${icon('edit', 18)}</button>`).join('')}</div>` : ''}
     <div class="simak-foot"><button class="btn-primary" data-send${busy ? ' disabled' : ''}>${busy ? 'Mengirim…' : notes.length ? `Kirim ${notes.length} catatan` : 'Sudah lancar'}</button></div>`;
-  else body = `<div class="simak-from">${avatar(r.name)}<h2>${notes.length ? `${notes.length} catatan dari ${name}` : `Alhamdulillah, kata ${name} sudah lancar`}</h2></div>
+  else body = `<div class="simak-from">${avatar(r.name)}<h2>${notes.length ? `${notes.length} catatan dari ${name}` : `Alhamdulillah, kata ${name} sudah lancar`}</h2></div>${simak.hasAudio ? simakPlayer() : ''}
     ${notes.length ? `<div class="simak-notes">${notes.map((n, i) => `<div class="simak-note tall"><i>${i + 1}</i><span><b>${MISTAKES[n.kind]}</b>${n.text ? `<small>${escapeHtml(n.text)}</small>` : ''}</span><strong lang="ar" dir="rtl">${noteWord(n)}</strong>
       <div><button data-mine="${i}">${smallPlay(false)}Bacaanmu</button>${n.voice ? `<button data-voice="${i}">${smallPlay(false)}Suara ${name} ${clock(n.seconds)}</button>` : ''}</div></div>`).join('')}</div>` : ''}${simakPaper(false)}
     <div class="simak-foot">${notes.length ? `<button class="btn-secondary" data-back>Selesai</button><button class="btn-primary" data-repeat="${notes[0].ayah}">Ulangi ayat ${notes[0].ayah}</button>`
@@ -320,7 +363,6 @@ function drawSimakPlayer() {
     const slider = simakRoot.querySelector('[data-seek]');
     if (slider) slider.max = simak.length;
   }
-  if (type === 'timeupdate' && simak.until && simakAudio.currentTime >= simak.until) simakAudio.pause();
   if (type === 'pause') setSnippet(null);
   drawSimakPlayer();
 }));
@@ -328,7 +370,6 @@ const playSimak = () => simakAudio.play().catch(e => { if (e.name !== 'AbortErro
 // Di layar hasil, tombol yang sedang berbunyi berubah jadi tombol jeda
 function setSnippet(button) {
   if (!simak) return;
-  if (!button) simak.until = 0;
   simakRoot.querySelectorAll('[data-mine], [data-voice]').forEach(b => { b.querySelector('svg').outerHTML = smallPlay(b === button); });
   simak.sounding = button;
 }
@@ -347,11 +388,10 @@ async function playSnippet(button) {
   if ('mine' in button.dataset) {
     if (!simakAudio.src) { showToast('Rekamanmu belum bisa dimuat. Coba buka lagi'); return; }
     // jeda sebelumnya baru dikabarkan browser setelah ini, jadi tandai setelah mulai berbunyi
-    simakAudio.currentTime = note.at;
+    simakAudio.currentTime = noteTime(note);
     await playSimak();
     if (simak !== s || simakAudio.paused) return;
-    setSnippet(button);
-    s.until = note.at + SNIPPET;
+    setSnippet(button); // terus berbunyi sampai dijeda
     return;
   }
   button.disabled = true;
@@ -399,7 +439,7 @@ async function sayThanks() {
 function openNoteSheet(ayah, word) {
   const s = simak, saved = s.notes.find(n => n.ayah === ayah && n.word === word), resume = !simakAudio.paused;
   if (s.busy) return;
-  const note = s.open = saved ? { ...saved } : { ayah, word, kind: 0, text: '', at: Math.max(0, simakAudio.currentTime - MARK_LEAD) };
+  const note = s.open = saved ? { ...saved } : { ayah, word, kind: 0, text: '', at: markTime(ayah, word, resume) };
   simakAudio.pause();
   renderSimak(); // katanya ditandai kuning
   const kinds = () => MISTAKES.map((label, i) => `<button class="pick-row" data-kind="${i}" aria-pressed="${i === note.kind}"><span><b>${label}</b></span><i>${icon('check', 15)}</i></button>`).join('');

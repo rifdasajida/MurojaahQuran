@@ -686,6 +686,8 @@ button.finish-note { display: inline-flex; align-items: center; gap: 4px; min-he
 .simak-note.tall svg { flex: none; }
 .simak-note.tall :focus-visible { outline-color: #2F9E68; }
 .simak-from { display: flex; align-items: center; gap: 14px; margin: 8px 20px 14px; }
+.simak-from + .simak-player { margin: 0 16px 14px; }
+.simak-player + .simak-notes { margin-top: 0; }
 .simak-from h2 { font-size: 22px; line-height: 1.25; letter-spacing: -.6px; text-wrap: balance; }
 .simak-foot { position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: auto; padding: 24px 20px calc(20px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, #0F5A3B 30%); }
 .simak-foot button { flex: none; width: auto; min-height: 54px; margin: 0; }
