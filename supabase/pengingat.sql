@@ -15,6 +15,9 @@ create table if not exists public.circle_nudges (
   created_at timestamptz not null default now(),
   primary key (from_member, to_member, day, kind)
 );
+-- Pesan menunggu sampai dibuka, lalu tersimpan di riwayat penerimanya
+alter table public.circle_nudges add column if not exists id uuid not null default gen_random_uuid();
+alter table public.circle_nudges add column if not exists read_at timestamptz;
 create index if not exists circle_nudges_to_member_idx on public.circle_nudges (to_member, day);
 
 -- Alamat push tiap perangkat. Hanya layanan push resmi, supaya server tidak bisa disuruh mengirim ke alamat lain.
@@ -68,9 +71,23 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object('name', m.name, 'kind', n.kind, 'message', n.message) order by n.created_at desc), '[]')
       from public.circle_nudges n join public.circle_members m on m.id = n.from_member
       where n.to_member = me.id and n.day = p_today
+    ),
+    -- Riwayat pesan, terbaru dulu. 'received' di atas masih dipakai aplikasi versi lama yang belum dimuat ulang.
+    'inbox', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'name', m.name, 'kind', n.kind, 'message', n.message, 'day', n.day, 'read', n.read_at is not null) order by n.created_at desc, n.id), '[]')
+      from public.circle_nudges n join public.circle_members m on m.id = n.from_member
+      where n.to_member = me.id
     )
   );
 end; $$;
+
+-- Penerima sudah membuka pesannya
+create or replace function public.nudge_read(p_ids uuid[]) returns void
+language sql security definer set search_path = '' as $$
+  update public.circle_nudges n set read_at = now()
+  from public.circle_members m
+  where m.user_id = private.need_user() and n.to_member = m.id and n.id = any (p_ids) and n.read_at is null;
+$$;
 
 create or replace function public.nudge_allow(p_on boolean) returns void
 language sql security definer set search_path = '' as $$
@@ -114,10 +131,13 @@ begin
       and x.allow_nudge and not private.is_paused(x.id, p_today)
       and (p_kind = 'apresiasi') = exists (select 1 from public.circle_reads r where r.member_id = x.id and r.day = p_today)
   loop
-    delete from public.circle_nudges where to_member = m.id and day < p_today - 7; -- pesan lama tidak perlu disimpan
     insert into public.circle_nudges (from_member, to_member, day, kind, message)
       values (me.id, m.id, p_today, p_kind, p_message) on conflict do nothing;
     if found then
+      -- Yang disimpan 100 pesan terakhir
+      delete from public.circle_nudges where to_member = m.id and id not in (
+        select n.id from public.circle_nudges n where n.to_member = m.id order by n.created_at desc, n.id limit 100
+      );
       result := result || jsonb_build_object('from', me.name, 'devices', (
         select coalesce(jsonb_agg(jsonb_build_object('endpoint', d.endpoint, 'p256dh', d.p256dh, 'auth', d.auth)), '[]')
         from public.push_devices d where d.user_id = m.user_id
@@ -144,11 +164,11 @@ $$;
 
 -- ── Izin ──
 revoke execute on function
-  public.nudge_state(date), public.nudge_allow(boolean), public.push_save(text, text, text), public.push_forget(text),
+  public.nudge_state(date), public.nudge_read(uuid[]), public.nudge_allow(boolean), public.push_save(text, text, text), public.push_forget(text),
   public.nudge_send(uuid, uuid[], text, text, date), public.push_key(text, text), public.push_drop(text[])
   from public, anon, authenticated;
 grant execute on function
-  public.nudge_state(date), public.nudge_allow(boolean), public.push_save(text, text, text), public.push_forget(text)
+  public.nudge_state(date), public.nudge_read(uuid[]), public.nudge_allow(boolean), public.push_save(text, text, text), public.push_forget(text)
   to authenticated;
 grant execute on function
   public.nudge_send(uuid, uuid[], text, text, date), public.push_key(text, text), public.push_drop(text[])

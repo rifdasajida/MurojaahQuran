@@ -46,6 +46,7 @@ function setCircle(data) {
 }
 function drawCircle() {
   renderCircleCard();
+  renderMessageCard(); // pesan.js
   if (_circleTab && document.getElementById('streak-detail').classList.contains('open')) renderCircleTab();
   drawCircleNote();
 }
@@ -148,7 +149,7 @@ function renderCircleCard() {
   const active = _circle && !alone;
   const { done, total } = active ? circleProgress() : {};
   const title = active ? escapeHtml(_circle.name) : alone ? 'Menunggu teman bergabung' : 'Murojaah bareng teman';
-  const note = active ? reminderNote() || `${_circle.streak} hari streak bersama. ${!total ? 'Semua sedang jeda' : done ? `${done} orang sudah murojaah` : 'Belum ada yang murojaah'}`
+  const note = active ? `${_circle.streak} hari streak bersama. ${!total ? 'Semua sedang jeda' : done ? `${done} orang sudah murojaah` : 'Belum ada yang murojaah'}`
     : alone ? 'Kirim undangannya lagi kalau perlu' : 'Saling jaga supaya tetap istiqomah';
   el.className = 'circle-card' + (active ? ' active' : '') + (active && _circle.members.length > 5 ? ' many' : '');
   el.innerHTML = `<button onclick="openCircle()">${active ? '' : `<i class="circle-mark">${friendsMark}</i>`}<span><b>${title}</b><small>${note}</small></span>${strokeIcon(ICON_NEXT, 16)}</button>${active ? circleRope(circleOrder(), true) : ''}`;
@@ -202,18 +203,19 @@ function circleTabParts() {
       : pauseOn() ? `<section><h3>Jeda berlaku besok</h3><p>Murojaahmu hari ini tetap dihitung.</p>${button('resume', 'Batalkan jeda', 'secondary')}</section>`
       : me.read ? '' : buttons(button('start', 'Nyalakan lenteramu'))}
     ${!streak && longest && !todayDone ? `<section><h3>Kemarin terlewat, tidak apa-apa</h3><p>Streak bareng mulai lagi hari ini. Yang terpanjang tetap tersimpan: ${longest} hari.</p></section>` : ''}
-    ${receivedNudges()}${reviewList()}<section class="circle-people"><h3>Anggota</h3>${people}</section>${pushOffer()}
+    ${messageSection()}${reviewList()}<section class="circle-people"><h3>Anggota</h3>${people}</section>${pushOffer()}
     <section><div class="detail-target"><h3>Minggu ini</h3><small>Hari yang tercatat bareng</small></div>${weekRow(_circle.days, 'tercatat bareng')}${circleRule(total)}</section>
     ${buttons(_circle.members.length < CIRCLE_MAX ? button('invite', 'Ajak teman lain', 'secondary') : '', manage)}`];
 }
 function renderCircleTab() {
   const el = document.getElementById('streak-detail');
-  const scroll = el.scrollTop;
+  const scroll = el.scrollTop, cards = el.querySelector('.nudge-cards')?.scrollLeft;
   const [title, hero, sheet] = circleTabParts();
   const short = _circle?.members.length > 1 ? `${_circle.streak} hari streak bareng` : title;
   redraw(el, `<div class="detail-head"><button data-back onclick="closeStreakScreens()" aria-label="Kembali">${strokeIcon(ICON_BACK)}</button><span class="detail-title">${title}</span><span class="detail-title-short" aria-hidden="true">${short}</span></div>
     ${streakTabs(true)}<div class="detail-hero circle-hero">${hero}</div><div class="detail-sheet">${sheet}</div>`);
   el.scrollTop = scroll;
+  if (cards) el.querySelector('.nudge-cards')?.scrollTo(cards, 0);
 }
 
 // Kartu streak bareng di halaman streak. Kamu dianggap sudah membaca, walau jawaban server belum datang.
@@ -446,6 +448,7 @@ document.getElementById('circle-invite').addEventListener('click', async e => {
 document.getElementById('streak-detail').addEventListener('click', e => {
   const simakButton = e.target.closest('[data-simak]');
   if (simakButton) { runReviewAction(simakButton); return; } // simak.js
+  if (runMessageAction(e.target)) return; // pesan.js
   const action = e.target.closest('[data-circle]')?.dataset.circle;
   if (!action) return;
   const button = e.target.closest('button');
