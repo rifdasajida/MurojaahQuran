@@ -330,8 +330,9 @@ function listenTake(take) {
     if (problem) { endTake(take, problem); return; }
     if (!heard && !retry) {
       take.quiet++;
-      // Di HP lain pengenal suaranya tidak ditolak, tapi tidak dapat suara
-      if (take.recording && take.cursor === take.first) { nextMicWay(take, false); return; }
+      // Di HP lain pengenal suaranya tidak ditolak, tapi tidak dapat suara. Kalau tadi sempat ditolak
+      // lalu hening juga saat berbagi, HP ini memang tidak bisa dua-duanya: ingat sampai aplikasi dibuka lagi.
+      if (take.recording && take.cursor === take.first) { nextMicWay(take, take.busy); return; }
       if (take.quiet >= LEARN_QUIET) { finishTake(take); return; }
     }
     take.rounds = (take.rounds || 0) + 1; // kata pertama sesudah mikrofon menyala lagi bisa hilang
