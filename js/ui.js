@@ -75,11 +75,11 @@ function closeLayer() {
 
 // ── Lembar pilihan dari bawah ──
 let _sheet = null;
-// onClick(data, tombol) dan onInput(input) opsional; tall = setinggi hampir satu layar
-function openPickSheet({ title, note = '', body, footer = '', tall = false, onClick, onInput }) {
+// onClick(data, tombol), onInput(input), dan onClose() opsional; tall = setinggi hampir satu layar
+function openPickSheet({ title, note = '', body, footer = '', tall = false, onClick, onInput, onClose }) {
   const el = document.getElementById('pick-sheet');
   if (!_sheet) _sheet = { returnFocus: document.activeElement };
-  Object.assign(_sheet, { onClick, onInput });
+  Object.assign(_sheet, { onClick, onInput, onClose });
   el.setAttribute('aria-label', title);
   el.innerHTML = `<div class="sheet-card${tall ? ' tall' : ''}"><div class="sheet-head"><div><h2>${title}</h2>${note ? `<p class="page-note">${note}</p>` : ''}</div><button class="icon-btn" data-close aria-label="Tutup">${icon('close')}</button></div><div class="sheet-body">${body}</div>${footer}</div>`;
   el.classList.add('open');
@@ -87,10 +87,11 @@ function openPickSheet({ title, note = '', body, footer = '', tall = false, onCl
 }
 function closePickSheet() {
   if (!_sheet) return;
-  const { returnFocus } = _sheet;
+  const { returnFocus, onClose } = _sheet;
   _sheet = null;
   document.getElementById('pick-sheet').classList.remove('open');
   if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+  onClose?.();
 }
 document.getElementById('pick-sheet').addEventListener('click', e => {
   if (e.target.id === 'pick-sheet') return closePickSheet();
@@ -129,7 +130,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Tab' || document.querySelector('.modal-backdrop.open')) return;
   const root = document.querySelector('.pick-sheet.open') || (document.querySelector('.streak-screen.open') ? null : document.querySelector('.night-screen.open'));
   if (!root) return;
-  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href]')].filter(el => el.offsetParent && !el.closest('[inert]'));
+  const items = [...root.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea, a[href]')].filter(el => el.offsetParent && !el.closest('[inert]'));
   if (!items.length) return;
   const first = items[0], last = items[items.length - 1], inside = items.includes(document.activeElement);
   if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }

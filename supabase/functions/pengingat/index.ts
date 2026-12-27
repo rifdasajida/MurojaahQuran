@@ -3,11 +3,14 @@
 //  Supabase Edge Function bernama "pengingat". JavaScript biasa, tanpa pustaka luar.
 //  { action: 'key' }                               -> { key }   kunci publik untuk mendaftarkan perangkat
 //  { members: [id], kind: 'ingat' | 'apresiasi', message: 'isi pesan', today: tanggal } -> { recorded, pushed }
-//  Siapa boleh mengirim ke siapa diputuskan di supabase/pengingat.sql (nudge_send).
+//  { action: 'simak', id, event: 'minta' | 'hasil' | 'makasih' }  -> { pushed }   kabar Minta disimak
+//  Siapa boleh mengirim ke siapa diputuskan di supabase/pengingat.sql (nudge_send)
+//  dan supabase/minta-disimak.sql (review_push).
 // ════════════════════════════════════════════════════════════
 
 const SITE = 'https://smartmurojaahquran.vercel.app';
 const KINDS = ['ingat', 'apresiasi'];
+const EVENTS = ['minta', 'hasil', 'makasih'];
 const TTL = 6 * 3600; // detik. Lewat dari ini, pengingat hari ini sudah tidak berguna
 
 const utf8 = (s) => new TextEncoder().encode(s);
@@ -86,6 +89,24 @@ export function createHandler(env) {
     return rpc('push_key', { p_public: toB64(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))), p_private: jwk.d });
   }
 
+  // Kirim ke semua perangkat seseorang. Return jumlah yang diterima layanan push
+  async function pushAll(devices, payload, keys) {
+    const gone = [];
+    const results = await Promise.all(devices.map(async (device) => {
+      try {
+        const res = await push(device, payload, keys);
+        if (res.status === 404 || res.status === 410) gone.push(device.endpoint);
+        else if (!res.ok) console.error('Push ditolak:', res.status, await res.text());
+        return res.ok;
+      } catch (e) {
+        console.error('Push gagal:', e);
+        return false;
+      }
+    }));
+    if (gone.length) await rpc('push_drop', { p_endpoints: gone });
+    return results.filter(Boolean).length;
+  }
+
   return async (req) => {
     const reply = (body, status = 200) => new Response(JSON.stringify(body), {
       status,
@@ -97,29 +118,23 @@ export function createHandler(env) {
       const user = who.ok ? await who.json() : null;
       if (!user?.id) return reply({ error: 'NOT_LOGGED_IN' }, 401);
 
-      const { action, members, kind, message, today } = await req.json();
+      const { action, members, kind, message, today, id, event } = await req.json();
       const keys = await getKeys();
       if (action === 'key') return reply({ key: keys.publicKey });
+
+      if (action === 'simak') {
+        if (typeof id !== 'string' || !EVENTS.includes(event)) return reply({ error: 'BAD_REQUEST' }, 400);
+        const target = await rpc('review_push', { p_user: user.id, p_id: id, p_event: event });
+        return reply({ pushed: target ? await pushAll(target.devices, { from: target.from, kind: event }, keys) : 0 });
+      }
 
       if (!Array.isArray(members) || members.length > 9 || !KINDS.includes(kind)) return reply({ error: 'BAD_REQUEST' }, 400);
       const text = String(message ?? '').replace(/[\p{Cc}\s]+/gu, ' ').trim();
       if (!text || [...text].length > 100) return reply({ error: 'BAD_REQUEST' }, 400);
       const nudges = await rpc('nudge_send', { p_user: user.id, p_members: members, p_kind: kind, p_message: text, p_today: today });
 
-      const gone = [];
-      const results = await Promise.all(nudges.flatMap((n) => n.devices.map(async (device) => {
-        try {
-          const res = await push(device, { from: n.from, kind, text }, keys);
-          if (res.status === 404 || res.status === 410) gone.push(device.endpoint);
-          else if (!res.ok) console.error('Push ditolak:', res.status, await res.text());
-          return res.ok;
-        } catch (e) {
-          console.error('Push gagal:', e);
-          return false;
-        }
-      })));
-      if (gone.length) await rpc('push_drop', { p_endpoints: gone });
-      return reply({ recorded: nudges.length, pushed: results.filter(Boolean).length });
+      const pushed = await Promise.all(nudges.map((n) => pushAll(n.devices, { from: n.from, kind, text }, keys)));
+      return reply({ recorded: nudges.length, pushed: pushed.reduce((a, b) => a + b, 0) });
     } catch (e) {
       console.error(e);
       return reply({ error: 'FAILED' }, 500);

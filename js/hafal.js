@@ -40,16 +40,17 @@ function firstUnlearned(surah) {
 const nextLearnAyah = surah => learnProgress(surah)?.ayah || firstUnlearned(surah);
 
 // ── Buka dan tutup ──
-function openLearning(surah) {
-  learn = newLearning(surah, hkDetailSurah === surah);
+// ayah diisi kalau mau mengulang ayat tertentu, misalnya dari hasil simakan
+function openLearning(surah, ayah) {
+  learn = newLearning(surah, hkDetailSurah === surah, ayah);
   openNightScreen('hafal-session', learningClosed);
   loadLearning();
 }
-function newLearning(surah, detail) {
-  const from = firstUnlearned(surah), saved = learnProgress(surah);
-  if (!saved) rememberLearning(surah);
+function newLearning(surah, detail, ayah) {
+  const from = ayah || firstUnlearned(surah), saved = !ayah && learnProgress(surah);
+  if (!saved && !ayah) rememberLearning(surah);
   localStorage.setItem('murajaah_hafal_terakhir', surah); // pilihan awal di Ulang Audio
-  return { surah, detail, from, to: from, ayah: from, resume: 'dengar', ...(saved && { ...saved, resume: saved.step, saved: true }), step: 'pilih', times: 0, peek: new Set(), read: new Set() };
+  return { surah, detail, from, to: from, ayah: from, resume: 'dengar', again: !!ayah, ...(saved && { ...saved, resume: saved.step, saved: true }), step: 'pilih', times: 0, peek: new Set(), read: new Set() };
 }
 async function loadLearning() {
   const l = learn;
@@ -62,7 +63,7 @@ async function loadLearning() {
   if (l.state === 'ready') {
     l.ayahs = loaded.ayahs;
     l.words = sambungRefWords(loaded);
-    if (!l.saved) suggestTo();
+    if (!l.saved && !l.again) suggestTo();
   }
   renderLearning();
 }

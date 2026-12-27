@@ -76,8 +76,8 @@ function recordingList(h) {
       return `<div><button class="play-btn" data-play="${i}" aria-label="Putar rekaman ayat ${range}"${r.audioUrl ? '' : ' disabled'}>${icon('play', 18)}</button>
         <div class="recording-info"><b>Ayat ${range}</b><small>${shortDate(r.date)}, ${r.audioUrl ? durationText(r.duration) : 'tanpa suara'}</small>${
           r.audioUrl ? `<audio preload="none" data-rec-url="${escapeHtml(r.audioUrl)}"></audio>` : ''}</div>
-        <button class="icon-btn" data-edit="${i}" aria-label="Ubah rentang ayat ${range}">${icon('edit', 19)}</button><button class="icon-btn danger" data-delete="${i}" aria-label="Hapus rekaman ayat ${range}">${icon('trash', 19)}</button>${r.audioUrl ? `<div class="recording-bar" hidden><span data-now>0:00</span>
-          <input type="range" min="0" max="${r.duration || 1}" step="any" value="0" data-seek aria-label="Posisi rekaman ayat ${range}"><span data-length>${clock(r.duration)}</span></div>` : ''}</div>`;
+        ${reviewAskButton(r.audioUrl, i, range)}<button class="icon-btn" data-edit="${i}" aria-label="Ubah rentang ayat ${range}">${icon('edit', 19)}</button><button class="icon-btn danger" data-delete="${i}" aria-label="Hapus rekaman ayat ${range}">${icon('trash', 19)}</button>${r.audioUrl ? `<div class="recording-bar" hidden><span data-now>0:00</span>
+          <input type="range" min="0" max="${r.duration || 1}" step="any" value="0" data-seek aria-label="Posisi rekaman ayat ${range}"><span data-length>${clock(r.duration)}</span></div>` : ''}${reviewRow(r.audioUrl)}</div>`;
     }).join('')}</div>` : '<p class="page-note">Belum ada rekaman. Setor bacaanmu untuk menandai ayat yang hafal.</p>'}`;
 }
 
@@ -180,6 +180,8 @@ document.getElementById('hafalanku-root').addEventListener('click', e => {
   else if (d.record) openLearning(+d.record); // hafal.js
   else if (d.review) reviewSurah(+d.review); // murojaah.js
   else if (d.play) toggleRecordingPlay(button);
+  else if (d.askReview) askReviewFor(hkDetailSurah, +d.askReview); // simak.js
+  else if (runReviewAction(button)) return;
   else if (d.edit) openEditSetoranModal(hkDetailSurah, +d.edit);
   else if (d.delete) confirmDeleteSetoran(hkDetailSurah, +d.delete);
   else if ('allAyahs' in d) { hkShowAllAyahs = !hkShowAllAyahs; renderHafalankuList(); }

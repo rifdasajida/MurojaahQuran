@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./css/styles.css?v=51">
 <link rel="stylesheet" href="./css/lentera.css?v=5">
-<link rel="stylesheet" href="./css/pages.css?v=21">
+<link rel="stylesheet" href="./css/pages.css?v=22">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DGTDD0RQ9K"></script>
@@ -72,6 +72,8 @@
 
       <!-- Target berikutnya: renderTargetCard() di streak.js -->
       <section class="target-card" id="target-card" aria-label="Target streak"></section>
+      <!-- Permintaan menyimak dan hasilnya: simak.js -->
+      <div class="review-cards" id="review-cards"></div>
       <section class="circle-card" id="circle-card" aria-label="Streak bareng teman" hidden></section>
 
       <!-- Calendar -->
@@ -241,6 +243,7 @@
 <div class="night-screen" id="hafal-session" role="dialog" aria-modal="true" aria-label="Menghafal"></div>
 <div class="night-screen" id="sambung-quiz" role="dialog" aria-modal="true" aria-label="Sambung Ayat"></div>
 <div class="night-screen" id="audio-player" role="dialog" aria-modal="true" aria-label="Pemutar audio"></div>
+<div class="night-screen" id="simak-session" role="dialog" aria-modal="true" aria-label="Menyimak bacaan"></div>
 
 <!-- Hapus akun: proses, gagal, dan selesai (isi dari akun.js) -->
 <div class="account-cover" id="account-cover" role="dialog" aria-modal="true" aria-label="Hapus akun"></div>
@@ -345,17 +348,18 @@
   <span>© 2026 SmartMurojaah</span>
 </footer>
 
-<script src="./js/app.js?v=64"></script>
+<script src="./js/app.js?v=65"></script>
 <script src="./js/streak.js?v=10"></script>
-<script src="./js/ui.js?v=6"></script>
-<script src="./js/hafalanku.js?v=6"></script>
+<script src="./js/ui.js?v=7"></script>
+<script src="./js/hafalanku.js?v=7"></script>
 <script src="./js/audio.js?v=2"></script>
 <script src="./js/murojaah.js?v=9"></script>
 <script src="./js/sambung.js?v=5"></script>
-<script src="./js/hafal.js?v=5"></script>
-<script src="./js/selesai.js?v=1"></script>
-<script src="./js/akun.js?v=4"></script>
-<script src="./js/pengingat.js?v=4"></script>
-<script src="./js/teman.js?v=10"></script>
+<script src="./js/hafal.js?v=6"></script>
+<script src="./js/selesai.js?v=2"></script>
+<script src="./js/akun.js?v=5"></script>
+<script src="./js/pengingat.js?v=5"></script>
+<script src="./js/teman.js?v=11"></script>
+<script src="./js/simak.js?v=1"></script>
 </body>
 </html>
