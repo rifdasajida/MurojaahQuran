@@ -24,7 +24,6 @@ function lanternSvg(lit) {
   return `<svg aria-hidden="true" viewBox="0 0 170 214"><path d="M85 0v46" stroke="#C99A3A" stroke-width="4"/><circle cx="85" cy="50" r="8" fill="none" stroke="#E9BC5A" stroke-width="5"/><path d="M85 56c22 8 36 20 40 36H45c4-16 18-28 40-36z" fill="#E9BC5A"/><rect x="38" y="90" width="94" height="11" rx="5.5" fill="#C99A3A"/>${light}<path d="M64 101l-6 48 9 38M106 101l6 48-9 38" fill="none" stroke="#C99A3A" stroke-width="4"/><rect x="44" y="185" width="82" height="13" rx="6.5" fill="#E9BC5A"/><rect x="62" y="198" width="46" height="9" rx="4.5" fill="#C99A3A"/></svg>`;
 }
 const lantern = lit => `<div class="lantern${lit ? '' : ' dim'}" aria-hidden="true">${lanternSvg(lit)}</div>`;
-const starBadge = (n, on) => `<span class="star-badge${on ? ' on' : ''}" aria-hidden="true">${STAR_SVG}<b>${n}</b></span>`;
 
 // Pencapaian: makin jauh targetnya, makin rumit anyaman bintangnya
 function carvedBadge(n, on) {
@@ -169,6 +168,7 @@ function openStreakScreen(el) {
 }
 
 function closeStreakScreens(restoreFocus = true) {
+  if (restoreFocus && _targetReached) { openTargetDone(); return; } // target.js: layar targetnya menyusul
   const open = document.querySelectorAll('.streak-screen.open');
   if (!open.length) return;
   open.forEach(s => s.classList.remove('open'));
@@ -198,27 +198,26 @@ function queueCelebration() { _celebrationPending = true; }
 // Dipanggil saat kegiatannya selesai, supaya bacaan tidak terpotong.
 // Return true kalau layarnya muncul.
 function celebrateIfPending(title, note = '') {
+  // Layar streaknya ditutup lewat tombol kembali HP: layar targetnya tetap muncul
+  if (_targetReached && !_celebrationPending) { openTargetDone(); return true; }
   if (!_celebrationPending || !isActiveToday()) return false;
   _celebrationPending = false;
   const { streak } = calcActivityStreak();
   const reached = STREAK_TARGETS.includes(streak);
   const target = nextTarget(streak);
-  const message = reached ? 'Masyaa Allah! Pelan-pelan jadi kebiasaan.'
+  if (reached) _targetReached = streak; // target.js
+  const message = reached ? `Genap ${streak} hari berturut\u2011turut!`
     : streak === 1 ? 'Langkah pertama sudah jalan. Besok kita lanjut lagi, ya.'
     : target ? `${target - streak} hari lagi menuju target ${target} hari.`
     : 'Masyaa Allah, istiqomahmu luar biasa.';
-  const confetti = reached ? Array.from({ length: 26 }, (_, i) =>
-    `<i class="confetti" aria-hidden="true" style="left:${(i * 37) % 100}%;background:${['#FFD15C', '#FFF3C9', '#7FD6A6', '#E9BC5A'][i % 4]};--r:${(i % 2 ? 1 : -1) * (300 + i * 20)}deg;animation-delay:${.7 + (i % 9) * .13}s"></i>`).join('') : '';
-
   const el = document.getElementById('streak-done');
-  el.innerHTML = `${confetti}<div class="done-body">${lantern(true)}
+  el.innerHTML = `<div class="done-body">${lantern(true)}
     <div class="done-num rise-1"><span aria-hidden="true">${streak - 1}</span><span class="sr-only">${streak}</span></div>
     <div class="done-unit rise-1">hari streak</div>${weekRow()}
-    ${reached ? `<div class="done-target rise-3">${starBadge(streak, true)} Target ${streak} hari tercapai</div>` : ''}
     <p class="done-message rise-3">${message}</p>
     ${title ? `<p class="done-note rise-4">${escapeHtml(title)}.${note ? ' ' + escapeHtml(note) : ''}</p>` : ''}
     <button class="done-circle rise-3" data-circle-note onclick="openCircle()" hidden></button></div>
-    <div class="done-actions rise-4"><button class="btn-primary" onclick="closeStreakScreens()">Lanjut</button><button class="btn-secondary" onclick="openStreakDetail()">Lihat streak</button></div>`;
+    <div class="done-actions rise-4"><button class="btn-primary" onclick="closeStreakScreens()">Lanjut</button>${reached ? '' : '<button class="btn-secondary" onclick="openStreakDetail()">Lihat streak</button>'}</div>`;
   delete el.dataset.counted;
   drawCircleNote(); // teman.js
   openStreakScreen(el);
