@@ -767,3 +767,60 @@ button.finish-note { display: inline-flex; align-items: center; gap: 4px; min-he
 @media (max-width: 350px) { .message-big h2 { font-size: 24px; } .message-big h2.long { font-size: 20px; } }
 @media (max-height: 640px) { .message-lantern { width: 84px; } }
 @media (prefers-reduced-motion: reduce) { .message-track, .message-lantern { animation: none; } }
+
+/* ── Target streak tercapai: terang keemasan, kebalikan dari malamnya layar streak (target.js) ── */
+#target-done { background: #FFD15C; color: #06281B; overflow-x: hidden; animation: dawn .9s cubic-bezier(.3,.7,.3,1) both; }
+@keyframes dawn { from { clip-path: circle(0 at 50% 24%); } to { clip-path: circle(150% at 50% 24%); } }
+.streak-screen.leaving { display: flex; pointer-events: none; }
+.target-in { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; overflow: hidden; }
+.target-body { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(32px + env(safe-area-inset-top, 0px)) 24px 8px; text-align: center; }
+.target-art { position: relative; width: min(280px, 72vw, 36vh); aspect-ratio: 1; container-type: size; }
+.target-rays { position: absolute; left: 50%; top: 50%; width: 1500px; height: 1500px; margin: -750px; border-radius: 50%; background: repeating-conic-gradient(rgba(255,245,210,.5) 0 11.25deg, transparent 0 22.5deg); -webkit-mask: radial-gradient(circle, #000 12%, transparent 42%); mask: radial-gradient(circle, #000 12%, transparent 42%); animation: rays-turn 60s linear infinite; }
+@keyframes rays-turn { to { transform: rotate(360deg); } }
+.target-art svg { position: absolute; inset: -12.5%; width: 125%; height: 125%; }
+.big-star { transform-box: view-box; transform-origin: 50% 50%; animation: big-pop .8s .5s cubic-bezier(.2,1.4,.4,1) both; }
+.big-star.back { animation-delay: .35s; }
+@keyframes big-pop { from { opacity: 0; transform: scale(.2) rotate(-60deg); } to { opacity: 1; transform: none; } }
+.carve { stroke-dasharray: 100; animation: carve 1s 1.1s both; }
+@keyframes carve { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.spark { animation: rise .4s 1.6s both; }
+.target-art b { position: absolute; inset: 0; display: grid; place-content: center; font-size: 30cqw; font-weight: 800; letter-spacing: -.045em; line-height: 1; color: #FFD978; animation: star-pop .5s .95s both; }
+.target-art .digits-2 { font-size: 26cqw; }
+.target-art .digits-3 { font-size: 21cqw; }
+#target-done h2 { position: relative; margin-top: 30px; font-size: 30px; font-weight: 800; line-height: 1.15; letter-spacing: -1px; text-wrap: balance; }
+#target-done h2 small { display: block; margin-bottom: 6px; font-size: 20px; font-weight: 700; letter-spacing: -.3px; color: #6B4700; }
+#target-done .done-actions { position: relative; }
+#target-done .btn-primary { background: #06281B; color: #fff; }
+#target-done .btn-secondary { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(255,255,255,.5); color: #06281B; }
+#target-done button:focus-visible { outline: 3px solid #06281B; outline-offset: 3px; }
+.road { position: relative; width: 100%; max-width: 290px; margin-top: 38px; padding: 0 20px; }
+.road-line { position: relative; height: 10px; animation: road-slide .9s 2.5s cubic-bezier(.5,0,.2,1) both; }
+@keyframes road-slide { from { transform: translateX(calc((100% - var(--p)) / 2)); } to { transform: none; } }
+.road-line u { position: absolute; left: 0; top: 0; height: 100%; border-radius: 9px; }
+.road-more { width: 100%; background: rgba(255,255,255,.75); animation: road-more .9s 2.5s cubic-bezier(.5,0,.2,1) both; }
+@keyframes road-more { from { width: var(--p); } to { width: 100%; } }
+.road-done { width: var(--p); background: #0C4A31; animation: road-done .7s 1.6s ease-out both; }
+@keyframes road-done { from { width: 0; } to { width: var(--p); } }
+.road-star { position: absolute; top: 50%; display: grid; place-items: center; width: 42px; height: 42px; margin: -21px; color: #06281B; }
+.road-star svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.road-star b { position: relative; font-size: 14px; font-weight: 800; letter-spacing: -.3px; color: #FFD978; }
+.road-star.now { left: var(--p); animation: star-pop .45s 2.1s both; }
+.road-star.next { left: 100%; color: #fff; animation: star-pop .5s 3.2s both; }
+.road-star.next b { color: #06281B; }
+.road-star.next svg { animation: road-call 2.4s 4s ease-in-out infinite; }
+@keyframes road-call { 0%, 40%, 100% { transform: none; } 20% { transform: scale(1.14) rotate(22.5deg); } }
+.road p { margin-top: 24px; font-size: 14px; font-weight: 700; color: #4A3200; animation: rise .5s 3.4s both; }
+.road.all { display: grid; grid-template-columns: repeat(6, 1fr); justify-items: center; max-width: 300px; padding: 0; }
+.road.all .road-star { position: relative; top: 0; margin: 0; animation: star-pop .45s calc(1.7s + var(--i) * .16s) both; }
+.road.all p { grid-column: 1 / -1; margin-top: 10px; animation-delay: 2.8s; }
+.target-share { aspect-ratio: 1; width: min(100%, 44vh); margin: 12px auto 0; border-radius: 20px; overflow: hidden; background: #FFD15C; }
+.target-share img { display: block; width: 100%; }
+@media (max-height: 660px) {
+  .target-body { padding-top: calc(20px + env(safe-area-inset-top, 0px)); }
+  .target-art { width: min(170px, 34vh); }
+  #target-done h2 { margin-top: 18px; font-size: 25px; }
+  #target-done h2 small { margin-bottom: 2px; font-size: 16px; }
+  .road { margin-top: 28px; }
+}
+@media (max-height: 540px) { .target-art { width: 28vh; } .road { margin-top: 22px; } .road p { margin-top: 18px; } .road.all p { margin-top: 6px; } }
+@media (prefers-reduced-motion: reduce) { #target-done { animation: none; } }

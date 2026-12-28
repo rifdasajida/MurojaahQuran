@@ -158,9 +158,6 @@
 .done-num { margin-top: 10px; font-size: 112px; line-height: .95; font-weight: 800; letter-spacing: -6px; color: var(--light); }
 .done-num > span:first-child { display: inline-block; }
 .done-unit { margin-top: 6px; font-size: 22px; font-weight: 700; letter-spacing: -.4px; }
-.done-target { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; padding: 9px 16px; border-radius: 99px; background: rgba(255,217,120,.18); color: #FFE3A0; font-size: 14px; font-weight: 700; }
-.done-target .star-badge { width: 30px; height: 30px; }
-.done-target .star-badge b { font-size: 12px; }
 .done-message { max-width: 300px; margin-top: 18px; font-size: 15px; line-height: 1.5; }
 .done-note { max-width: 310px; margin-top: 12px; font-size: 13px; line-height: 1.45; color: var(--night-text); }
 .done-actions { display: grid; gap: 8px; padding: 16px 20px calc(20px + env(safe-area-inset-bottom, 0px)); }
