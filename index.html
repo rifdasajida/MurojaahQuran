@@ -9,10 +9,9 @@
 <link rel="apple-touch-icon" href="/img/ikon-180.png">
 <meta name="theme-color" content="#06281B">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/styles.css?v=51">
+<link rel="stylesheet" href="./css/styles.css?v=52">
 <link rel="stylesheet" href="./css/lentera.css?v=5">
 <link rel="stylesheet" href="./css/pages.css?v=24">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DGTDD0RQ9K"></script>
 <script>
@@ -36,7 +35,16 @@
     <div class="loading-dot"></div>
     <div class="loading-dot"></div>
   </div>
+  <div class="loading-slow" id="loading-slow" hidden><p>Belum berhasil dimuat. Cek koneksi kamu, lalu coba lagi.</p><button class="btn-primary" onclick="location.reload()">Coba lagi</button></div>
 </div>
+<script>
+  // Berdiri sendiri, supaya tetap muncul walau berkas aplikasinya gagal dimuat. Kalau ternyata hanya lambat, hideLoading() tetap menutupnya.
+  function showLoadingFailed() {
+    document.getElementById('loading-overlay').classList.add('failed');
+    document.getElementById('loading-slow').hidden = false;
+  }
+  setTimeout(showLoadingFailed, 12000);
+</script>
 
 <!-- Top Bar -->
 <header class="topbar" role="banner">
@@ -351,7 +359,9 @@
   <span>© 2026 SmartMurojaah</span>
 </footer>
 
-<script src="./js/app.js?v=65"></script>
+<!-- Disimpan sendiri: dari server luar, pustakanya bisa gagal dimuat dan versinya berganti tanpa diuji -->
+<script src="./js/vendor/supabase-2.121.0.js"></script>
+<script src="./js/app.js?v=66"></script>
 <script src="./js/streak.js?v=10"></script>
 <script src="./js/ui.js?v=7"></script>
 <script src="./js/hafalanku.js?v=7"></script>
