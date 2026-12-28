@@ -76,22 +76,37 @@ const nameNoBreak = n => surahName(n).replace(/-/g, '\u2011').replace(/ /g, '\u0
 
 // ── Sesudah murojaah ──
 function murojaahFinish() {
-  const { read, wrong, skipped } = readingResult(), { surah, start } = murojaah, root = document.getElementById('murojaah-session');
+  const { read, wrong, skipped, end } = readingResult(), { surah, start, ayahs } = murojaah, root = document.getElementById('murojaah-session');
   if (!read.length) return; // semua ayat dilewati: cukup ringkasan biasa
-  const list = murojaah.ayahs.slice(start), ranges = ayahRanges(list);
-  const range = list.length === surahLength(surah) || ranges.split(',').length > 2 ? `${list.length} ayat` : `Ayat ${ranges.replace('–', ' sampai ')}`;
+  const list = ayahs.slice(start), reached = ayahs.slice(start, end), ranges = ayahRanges(reached); // berhenti di tengah: hanya sampai ayat terakhir yang dibaca
+  const range = reached.length === surahLength(surah) || ranges.split(',').length > 2 ? `${reached.length} ayat` : `Ayat ${ranges.replace('–', ' sampai ')}`;
   const missed = skipped.length ? `Ayat ${ayahNotes(skipped)} dilewati` : '';
-  const seeNotes = () => { hideFinish(root); root.querySelector('#murojaah-foot .btn-primary').focus({ preventScroll: true }); };
+  const backTo = selector => { hideFinish(root); root.querySelector('#murojaah-foot ' + selector).focus({ preventScroll: true }); };
+  const seeNotes = () => {
+    backTo(murojaah.done ? '.btn-primary' : '[data-mic]');
+    if (!murojaah.done) root.querySelector('.w.wrong')?.scrollIntoView({ block: 'center' });
+  };
   showFinish(root, {
-    art: shamsa({ total: list.length, off: [...new Set([...wrong, ...skipped])].map(n => list.indexOf(n) + 1), inside: surahInside(surah) }),
+    art: shamsa({ total: list.length, now: reached.length, off: [...new Set([...wrong, ...skipped])].map(n => list.indexOf(n) + 1), inside: surahInside(surah) }),
     kicker: 'Alhamdulillah', title: `Hafalan ${nameNoBreak(surah)}<br>makin kuat`,
     note: wrong.length ? `Catatan di ayat ${ayahNotes(wrong)}` : missed || `${range}, lancar semua`,
     extra: wrong.length ? missed : '',
     onNote: wrong.length ? seeNotes : null,
     buttons: wrong.length
       ? [[`Ulangi ayat ${wrong[0]}`, () => { hideFinish(root); repeatAyah(murojaah.ayahs.indexOf(wrong[0])); }], ['Selesai dulu', closeLayer]]
+      : end < ayahs.length ? [['Selesai', closeLayer], [`Lanjut ayat ${ayahs[end]}`, () => backTo('[data-mic]')]]
       : [[finishLabel(), closeLayer]],
   });
+}
+// Mode baca: tidak dicek dan tidak menambah streak, jadi ajakannya langsung murojaah
+function readingFinish() {
+  const { surah, ayahs } = murojaah, seen = finishSeen;
+  showFinish(document.getElementById('murojaah-session'), {
+    art: shamsa({ total: ayahs.length, inside: surahInside(surah) }),
+    kicker: 'Alhamdulillah', title: `Selesai baca<br>${nameNoBreak(surah)}`, note: 'Sekarang coba dari hafalan, yuk',
+    buttons: [['Mulai murojaah', () => { murojaah.mode = 'uji'; restartMurojaah(); document.querySelector('#murojaah-foot [data-mic]').focus({ preventScroll: true }); }], ['Selesai dulu', closeLayer]],
+  });
+  finishSeen = seen;
 }
 
 // ── Sesudah setoran ──
