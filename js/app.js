@@ -387,7 +387,10 @@ function initSupabase() {
     refreshBeranda();
     return;
   }
+  if (!window.supabase) { showLoadingFailed(); return; } // index.html
   sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // Sesi yang lama dijawab tidak boleh menahan aplikasi. Akunnya menyusul lewat onLoggedIn.
+  setTimeout(hideLoading, 6000);
 
   let _initialAuthDone = false;
   // Track auth state per tab to detect real transitions vs duplicate events
