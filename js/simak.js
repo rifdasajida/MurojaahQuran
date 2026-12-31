@@ -48,6 +48,7 @@ async function changeReview(name, args) {
     return true;
   } catch (e) {
     console.warn(name + ' gagal:', e);
+    reportProblem('Minta disimak gagal', e, name);
     showToast(e.message === 'TOO_MANY' ? 'Masih ada 10 rekaman yang menunggu disimak. Tunggu dulu, ya'
       : e.message === 'NOT_ALLOWED' ? 'Temanmu sudah tidak di lingkaran ini, atau rekamannya sudah terhapus'
       : 'Belum berhasil. Cek koneksi, lalu coba lagi', 3500);
@@ -251,6 +252,7 @@ async function loadSimak() {
     if (s.mode === 'hasil') s.notes.filter(n => n.voice).forEach(n => downloadReviewAudio(n.voice).then(blob => { if (simak === s) s.voices[n.voice] ||= simakUrl(blob); }).catch(() => {}));
   } catch (e) {
     console.warn('Simakan belum bisa dimuat:', e);
+    reportProblem('Rekaman gagal diputar', e, 'simak');
     if (simak !== s) return;
     s.state = 'fail';
     loadReviews().then(() => {
@@ -520,6 +522,7 @@ async function sendReview() {
     pushReview(review.id, 'hasil');
   } catch (e) {
     console.warn('Hasil simakan gagal dikirim:', e);
+    reportProblem('Minta disimak gagal', e, 'kirim hasil');
     s.busy = false;
     if (e.message === 'GONE' || e.message === 'NOT_ALLOWED') {
       s.sent = true; // catatannya tidak disimpan lagi

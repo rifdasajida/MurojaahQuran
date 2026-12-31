@@ -250,6 +250,7 @@ function startSambungRec() {
   r.onerror = e => {
     if (sambungRec !== r || isSilence(e, startedAt)) return;
     problem = speechFailText(e);
+    reportProblem('Mikrofon gagal', e, 'sambung ayat');
   };
   r.onend = () => {
     if (sambungRec !== r || final) return; // sudah dihentikan, diganti, atau sedang dinilai
@@ -260,7 +261,7 @@ function startSambungRec() {
     else { q.phase = 'ready'; setSambungStatus(problem || 'Tidak terdengar. Tekan mikrofon untuk coba lagi'); }
   };
   try { r.start(); }
-  catch (e) { sambungRec = null; q.phase = 'ready'; setSambungStatus('Mikrofon gagal dinyalakan. Tekan lagi untuk mencoba'); return; }
+  catch (e) { sambungRec = null; q.phase = 'ready'; reportProblem('Mikrofon gagal', e, 'sambung ayat'); setSambungStatus('Mikrofon gagal dinyalakan. Tekan lagi untuk mencoba'); return; }
   q.phase = 'record';
   if (!q.spoken.length) q.status = 'Mendengarkan bacaanmu…';
   renderSambungQuiz();

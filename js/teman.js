@@ -34,6 +34,7 @@ async function changeCircle(name, args = {}) {
     return true;
   } catch (e) {
     console.warn(name + ' gagal:', e);
+    reportProblem('Lingkaran gagal', e, name);
     showToast(CIRCLE_ERRORS[e.message] || 'Belum berhasil. Cek koneksi, lalu coba lagi', 3500);
     return false;
   }
@@ -70,6 +71,7 @@ async function loadCircle() {
     }
   } catch (e) {
     console.warn('Lingkaran gagal dimuat:', e);
+    reportProblem('Lingkaran gagal', e, 'dimuat');
     if (request !== _circleRequest) return;
     if (e.code === 'PGRST202') _circleStatus = 'off';
     else if (!_circle) _circleStatus = 'error';

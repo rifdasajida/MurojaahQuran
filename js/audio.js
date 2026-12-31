@@ -121,7 +121,7 @@ audioEl.addEventListener('ended', () => {
   document.querySelector('#audio-player .btn-primary').focus({ preventScroll: true });
 });
 // Tidak ada internet: berhenti di ayat ini, jangan melompat diam-diam ke ayat berikutnya
-audioEl.addEventListener('error', () => { if (audioPlay) { audioPlay.state = 'error'; renderAudioPlayer(); } });
+audioEl.addEventListener('error', () => { if (audioPlay) { reportProblem('Audio gagal dimuat', audioEl.error, 'ulang audio'); audioPlay.state = 'error'; renderAudioPlayer(); } });
 // Dijeda dari luar, misalnya telepon masuk atau tombol di earphone
 audioEl.addEventListener('pause', () => { if (audioPlay?.state === 'playing' && !audioEl.ended && audioEl.currentTime > 0) { audioPlay.state = 'paused'; renderAudioPlayer(); } });
 audioEl.addEventListener('play', () => { if (audioPlay?.state === 'paused') { audioPlay.state = 'playing'; renderAudioPlayer(); } });

@@ -477,6 +477,7 @@ async function doGoogleLogin() {
     options: { redirectTo: window.location.origin }
   });
   if (error) {
+    reportProblem('Gagal masuk', error);
     document.getElementById('auth-err').textContent = error.message;
     document.getElementById('auth-err').classList.add('show');
     btn.disabled = false;
@@ -735,6 +736,7 @@ function syncActivityToCloud() {
         if (error) throw error;
       } catch (e) {
         console.warn('Activity sync failed:', e);
+        reportProblem('Data gagal tersimpan', e, 'streak');
       }
     }
     if (currentPage === 'beranda') refreshBeranda();
@@ -759,6 +761,7 @@ async function loadActivityFromCloud() {
     return { ok: true, hasData: cloudDates.length > 0, cloudCount: cloudDates.length };
   } catch (e) {
     console.warn('Activity cloud load failed:', e);
+    reportProblem('Data gagal dimuat', e, 'streak');
     return failed;
   }
 }
@@ -1070,6 +1073,7 @@ async function simpanSetoran() {
       refreshBeranda();
     } catch(e) {
       console.error('simpanSetoran:', e);
+      reportProblem('Rekaman gagal tersimpan', e, 'setoran');
       showToast('❌ Gagal menyimpan. Rekaman masih ada, coba lagi');
     }
   } else {
@@ -1208,6 +1212,7 @@ async function retryRecordingPlayer(el) {
     el.src = URL.createObjectURL(await withRealAudioType(data));
   } catch (e) {
     console.warn('Rekaman gagal dimuat ulang:', e);
+    reportProblem('Rekaman gagal diputar', e);
     await signRecordingPlayers([el]);
   }
   el.play().catch(() => {});
@@ -1227,6 +1232,7 @@ async function deleteAudioFiles(urls) {
     return true;
   } catch (e) {
     console.warn('Hapus rekaman gagal:', e);
+    reportProblem('Rekaman gagal dihapus', e);
     return false;
   }
 }
@@ -1423,6 +1429,7 @@ const MUSHAF_ONLY_MARK = /\s*\u06D5/g;
 let mushafFontMissing = false;
 // Tanpa font LPMQ, tanda \u06D5 tampil sebagai huruf ha. Lebih baik tidak ditampilkan.
 function hideMushafOnlyMarks() {
+  reportProblem('Font ayat gagal dimuat');
   mushafFontMissing = true;
   Object.values(SURAHS).forEach(s => s.ayahs?.forEach(a => { a.words = a.words.map(w => w.replace(MUSHAF_ONLY_MARK, '')); }));
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -1460,6 +1467,7 @@ async function fetchSurah(surahNum, meta) {
       return entry;
     } catch(e) {
       console.warn('Gagal memuat surah ' + surahNum + ':', e.message);
+      if (attempt) reportProblem('Ayat gagal dimuat', e, 'surah ' + surahNum);
     }
   }
   return null;
@@ -1865,6 +1873,7 @@ const SR_READY_TEXT = 'Silakan mulai membaca';
 const SR_NOT_HEARD_MS = 8000;
 let srFailures = 0, srHeard = false, srNotHeardTimer = null, srNotHeard = false;
 function failSession(e){
+  reportProblem('Mikrofon gagal', e || 'tidak bisa dimulai', 'murojaah');
   stopSession(true);
   if(murojaah?.done)return;
   setDot('', speechFailText(e));
@@ -1881,7 +1890,7 @@ function startRec(){
 
 function startSession(){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR){showToast('❌ Browser tidak mendukung speech recognition');return;}
+  if(!SR){reportProblem('Mikrofon gagal','pengenal suara tidak ada di browser ini','murojaah');showToast('❌ Browser tidak mendukung speech recognition');return;}
   if(!setupRec()){showToast('❌ Gagal setup mikrofon');return;}
   sessionActive=true;
 
@@ -1892,6 +1901,7 @@ function startSession(){
   srNotHeardTimer=setTimeout(()=>{
     if(!sessionActive||srHeard)return;
     srNotHeard=true;
+    reportProblem('Suara tidak terdengar','','murojaah');
     setDot('rec','Belum ada suara yang tertangkap. Cek mikrofonmu.');
   },SR_NOT_HEARD_MS);
 
@@ -2414,6 +2424,7 @@ function syncHafalankuToCloud() {
       }
     } catch (e) {
       console.warn('Hafalanku sync failed:', e);
+      reportProblem('Data gagal tersimpan', e, 'hafalan');
       showToast('⚠️ Tersimpan di perangkat ini, belum tersinkron ke cloud');
     }
   }, 1000);
@@ -2465,6 +2476,7 @@ async function loadHafalankuFromCloud() {
     return { ok: true, needsUpload: dirty };
   } catch (e) {
     console.warn('Hafalanku cloud load failed:', e);
+    reportProblem('Data gagal dimuat', e, 'hafalan');
     return failed;
   }
 }

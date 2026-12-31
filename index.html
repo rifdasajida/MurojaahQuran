@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/img/ikon-180.png">
 <meta name="theme-color" content="#06281B">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/styles.css?v=52">
+<link rel="stylesheet" href="./css/styles.css?v=53">
 <link rel="stylesheet" href="./css/lentera.css?v=6">
 <link rel="stylesheet" href="./css/pages.css?v=26">
 <!-- Google Analytics (GA4) -->
@@ -35,16 +35,25 @@
     <div class="loading-dot"></div>
     <div class="loading-dot"></div>
   </div>
-  <div class="loading-slow" id="loading-slow" hidden><p>Belum berhasil dimuat. Cek koneksi kamu, lalu coba lagi.</p><button class="btn-primary" onclick="location.reload()">Coba lagi</button></div>
+  <div class="loading-slow" id="loading-slow" hidden><p>Belum berhasil dimuat. Cek koneksi kamu, lalu coba lagi.</p><button class="btn-primary" onclick="location.reload()">Coba lagi</button><p class="device-code" data-device-code></p></div>
 </div>
 <script>
+  // Diganti lapor.js. Kalau berkas itu gagal dimuat, aplikasinya tetap jalan tanpa laporan.
+  window.reportProblem = window.showDeviceCode = function () {};
+  window.deviceCode = function () { return '-'; };
   // Berdiri sendiri, supaya tetap muncul walau berkas aplikasinya gagal dimuat. Kalau ternyata hanya lambat, hideLoading() tetap menutupnya.
   function showLoadingFailed() {
-    document.getElementById('loading-overlay').classList.add('failed');
+    const overlay = document.getElementById('loading-overlay');
+    if (!overlay.classList.contains('hidden')) {
+      reportProblem('Macet di layar pembuka', 'pustaka ' + (window.supabase ? 'ada' : 'tidak ada') + ', aplikasi ' + (window.showToast ? 'ada' : 'tidak ada'));
+      showDeviceCode();
+    }
+    overlay.classList.add('failed');
     document.getElementById('loading-slow').hidden = false;
   }
   setTimeout(showLoadingFailed, 12000);
 </script>
+<script src="./js/lapor.js?v=1"></script>
 
 <!-- Top Bar -->
 <header class="topbar" role="banner">
@@ -311,6 +320,7 @@
       dan
       <a href="/privacy.html" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:underline">Kebijakan Privasi</a>.
     </div>
+    <p class="device-code" data-device-code></p>
   </div>
 </div>
 
@@ -362,20 +372,20 @@
 
 <!-- Disimpan sendiri: dari server luar, pustakanya bisa gagal dimuat dan versinya berganti tanpa diuji -->
 <script src="./js/vendor/supabase-2.121.0.js"></script>
-<script src="./js/app.js?v=66"></script>
+<script src="./js/app.js?v=67"></script>
 <script src="./js/streak.js?v=11"></script>
 <script src="./js/ui.js?v=7"></script>
 <script src="./js/target.js?v=1"></script>
 <script src="./js/hafalanku.js?v=7"></script>
-<script src="./js/audio.js?v=2"></script>
+<script src="./js/audio.js?v=3"></script>
 <script src="./js/murojaah.js?v=10"></script>
-<script src="./js/sambung.js?v=5"></script>
-<script src="./js/hafal.js?v=8"></script>
+<script src="./js/sambung.js?v=6"></script>
+<script src="./js/hafal.js?v=9"></script>
 <script src="./js/selesai.js?v=3"></script>
-<script src="./js/akun.js?v=5"></script>
-<script src="./js/pengingat.js?v=6"></script>
-<script src="./js/teman.js?v=12"></script>
-<script src="./js/simak.js?v=2"></script>
+<script src="./js/akun.js?v=6"></script>
+<script src="./js/pengingat.js?v=7"></script>
+<script src="./js/teman.js?v=13"></script>
+<script src="./js/simak.js?v=3"></script>
 <script src="./js/pesan.js?v=1"></script>
 </body>
 </html>
