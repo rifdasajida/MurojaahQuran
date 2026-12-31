@@ -80,6 +80,7 @@ async function turnOnPush() {
     showToast('Notifikasi sudah menyala');
   } catch (e) {
     console.warn('Notifikasi gagal dinyalakan:', e);
+    reportProblem('Notifikasi gagal dinyalakan', e);
     showToast('Belum berhasil. Cek koneksi, lalu coba lagi', 3500);
   }
   drawCircle();
@@ -180,6 +181,7 @@ async function sendNudge(member, kind, message, byWhatsApp = false) {
     else showToast(!recorded ? `Tidak terkirim. ${member.name} baru saja murojaah atau sudah kamu kirimi` : pushed ? `Terkirim ke ${member.name}` : `${member.name} akan melihatnya saat membuka aplikasi`);
   } catch (e) {
     console.warn('Pesan gagal terkirim:', e);
+    reportProblem('Pesan gagal terkirim', e);
     showToast(`Belum ${byWhatsApp ? 'tercatat' : 'terkirim'}. Cek koneksi, lalu coba lagi`, 3500);
   }
   loadCircle();

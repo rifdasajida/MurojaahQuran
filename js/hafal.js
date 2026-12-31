@@ -203,7 +203,7 @@ learnAudio.addEventListener('ended', () => {
   renderLearning();
   learnTimer = setTimeout(() => { if (more) playLearnAyah(); else goLearn('baca'); }, more ? 700 : 900);
 });
-learnAudio.addEventListener('error', () => { if (learn?.playing) { Object.assign(learn, { playing: false, audioError: true }); renderLearning(); } });
+learnAudio.addEventListener('error', () => { if (learn?.playing) { reportProblem('Audio gagal dimuat', learnAudio.error, 'hafalan'); Object.assign(learn, { playing: false, audioError: true }); renderLearning(); } });
 // Dijeda dari luar, misalnya telepon masuk
 learnAudio.addEventListener('pause', () => { if (learn?.playing && !learnAudio.ended && learnAudio.currentTime > 0) { learn.playing = false; renderLearning(); } });
 
@@ -219,6 +219,7 @@ function countLearnRead() {
 // perekaman biasa memakai mode telepon yang mengunci mikrofon. Tanpa pengolah suara, mikrofonnya bisa dipakai berdua
 // (developer.android.com/media/platform/sharing-audio-input). Kalau tetap ditolak, bacaannya dicek tanpa direkam.
 const MIC_NORMAL = 0, MIC_SHARED = 1, MIC_SOLO = 2;
+const MIC_WAY_NAMES = ['rekam biasa', 'rekam berbagi', 'tanpa rekaman']; // untuk laporan masalah
 const MIC_WAY_KEY = 'murajaah_mic_berbagi';
 const MIC_SOLO_DAYS = 30; // sesudah itu merekam dicoba lagi: Android atau Chrome-nya mungkin sudah diperbarui
 // Tersimpan '1' = berbagi, atau tanggal terakhir terbukti hanya bisa tanpa rekaman
@@ -234,7 +235,7 @@ async function startTake() {
   while (l.words[end] && l.words[end].ayahN <= to) end++;
   const take = l.take = { phase: 'wait', first, end, cursor: first, shown: first, marks: [], interim: '', quiet: 0 };
   Object.assign(l, { peek: new Set(), micNote: '', saveFailed: false });
-  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { endTake(take, 'Browser ini belum mendukung pengenalan suara. Pakai Chrome atau Safari, atau pilih Tanpa Mic.'); return; }
+  if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { reportProblem('Mikrofon gagal', 'pengenal suara tidak ada di browser ini', 'hafalan'); endTake(take, 'Browser ini belum mendukung pengenalan suara. Pakai Chrome atau Safari, atau pilih Tanpa Mic.'); return; }
   renderLearning();
   // Murojaah terakhir sekalian direkam untuk riwayat setoran. Rekam dulu, baru dengarkan:
   // kalau dibalik, kata pertama sering tidak tertangkap.
@@ -262,6 +263,7 @@ async function startTakeRecorder(take, way) {
   } catch (e) { // tanpa rekaman pun bacaannya tetap dicek
     stream?.getTracks().forEach(t => t.stop());
     take.recording = null;
+    if (takeOn(take)) reportProblem('Rekaman gagal dimulai', e, MIC_WAY_NAMES[way]);
   }
 }
 function stopTakeRecorder(take) {
@@ -272,6 +274,7 @@ function stopTakeRecorder(take) {
 async function nextMicWay(take, busy) {
   const begun = take.cursor > take.first; // sudah membaca: jangan rekam setengahnya
   const way = !begun && take.way === MIC_NORMAL && /Android/i.test(navigator.userAgent) ? MIC_SHARED : MIC_SOLO;
+  reportProblem(busy ? 'Mikrofon bentrok saat merekam' : 'Suara tidak terdengar saat merekam', `${MIC_WAY_NAMES[take.way]}, lalu ${MIC_WAY_NAMES[way]}${begun ? ', di tengah bacaan' : ''}`, 'hafalan');
   Object.assign(take, { recording: null, way, busy: busy && !begun, fails: 0, phase: 'wait' });
   // Ingat sekarang, bukan setelah berhasil: kalau cara berikutnya gagal juga, ketukan selanjutnya tidak mengulang dari awal
   if (busy && !begun) { micRefused = true; micWay = way; }
@@ -292,7 +295,7 @@ function stopTake(take) {
 
 function listenTake(take) {
   const r = take.rec = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-  let lastFinal = -1, heard = false, problem = '', denied = false, startedAt, retry = false;
+  let lastFinal = -1, heard = false, problem = '', reason, denied = false, startedAt, retry = false;
   r.lang = 'ar-SA';
   r.continuous = !_isMobile && !_isSafari; // hasil ganda di HP dan Safari kalau terus-menerus
   r.interimResults = true;
@@ -327,7 +330,7 @@ function listenTake(take) {
     // Mikrofon yang baru dilepas perekam kadang belum siap: coba lagi dulu
     const freeing = take.busy && !take.recording && denied && take.fails < SR_MAX_FAILURES;
     if (freeing) retry = true;
-    else if (speechErrorText(e.error) || take.fails >= SR_MAX_FAILURES) problem = speechFailText(e); else retry = true;
+    else if (speechErrorText(e.error) || take.fails >= SR_MAX_FAILURES) { problem = speechFailText(e); reason = e; } else retry = true;
   };
   r.onend = () => {
     if (take.rec !== r || !takeOn(take)) return;
@@ -335,7 +338,7 @@ function listenTake(take) {
     // Safari kadang berhenti tanpa hasil final: pakai teks terakhir yang tertangkap
     if (take.interim.trim()) { hearFinal(take, [take.interim]); take.interim = ''; if (afterHeard(take)) return; }
     if (problem && denied && take.recording) { nextMicWay(take, true); return; }
-    if (problem) { endTake(take, problem); return; }
+    if (problem) { reportProblem('Mikrofon gagal', reason, 'hafalan'); endTake(take, problem); return; }
     if (!heard && !retry) {
       take.quiet++;
       // Di HP lain pengenal suaranya tidak ditolak, tapi tidak dapat suara. Kalau tadi sempat ditolak
@@ -352,7 +355,7 @@ function listenTake(take) {
     try { r.abort(); } catch (e) {}
     nextMicWay(take, true);
   }, MIC_START_MS);
-  try { r.start(); } catch (e) { take.rec = null; endTake(take, 'Mikrofon gagal dinyalakan. Ketuk lagi untuk mencoba.'); }
+  try { r.start(); } catch (e) { take.rec = null; reportProblem('Mikrofon gagal', e, 'hafalan'); endTake(take, 'Mikrofon gagal dinyalakan. Ketuk lagi untuk mencoba.'); }
 }
 // true = sudah terbaca sampai akhir
 function afterHeard(take) {
@@ -408,7 +411,7 @@ function endTake(take, note) {
 function finishTake(take) {
   clearTimeout(learnTimer);
   if (take.interim.trim()) { hearFinal(take, [take.interim]); take.interim = ''; }
-  if (take.cursor === take.first) { endTake(take, 'Belum ada bacaan yang terdengar. Ketuk mikrofon untuk coba lagi.'); return; }
+  if (take.cursor === take.first) { reportProblem('Suara tidak terdengar', '', 'hafalan'); endTake(take, 'Belum ada bacaan yang terdengar. Ketuk mikrofon untuk coba lagi.'); return; }
   const total = take.end - take.first, count = m => take.marks.filter(x => x === m).length;
   const left = take.end - take.cursor;
   // Satu dua kata terakhir sering tidak tertangkap; lebih dari itu berarti belum selesai membaca
@@ -453,11 +456,12 @@ async function saveLearned(withAudio = true) {
   if (take) renderLearning();
   const { surah, from, to } = l, range = from === to ? from : `${from}–${to}`, before = learnChecked(surah).length;
   let recorded = withAudio && take?.recording ? await take.recording : null, audioUrl = null;
-  if (recorded && (!recorded.blob.size || await isSilentAudio(recorded.blob))) recorded = null;
+  if (recorded && (!recorded.blob.size || await isSilentAudio(recorded.blob))) { recorded = null; reportProblem('Rekaman kosong', '', 'hafalan'); }
   if (recorded) {
     try { audioUrl = sbClient && currentUser ? await uploadSetoranAudio(`${currentUser.id}/hk_${surah}_${Date.now()}`, recorded.blob) : URL.createObjectURL(recorded.blob); }
     catch (e) {
       console.error('saveLearned:', e);
+      reportProblem('Rekaman gagal tersimpan', e, 'hafalan');
       l.saving = false;
       l.saveFailed = true;
       if (learn === l) { renderLearning(); document.querySelector('#hafal-session .btn-primary').focus({ preventScroll: true }); }

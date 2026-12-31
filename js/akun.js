@@ -33,7 +33,7 @@ function accountHtml() {
   const link = (url, name, label) => `<a href="${url}" target="_blank" rel="noopener">${icon(name, 20)}<span>${label}</span>${icon('next', 18)}</a>`;
   return `<div class="page-night account-top">${accountBack}<div class="account-head"><span class="account-avatar" aria-hidden="true">${escapeHtml(name.substring(0, 2).toUpperCase())}</span><div><h2>${escapeHtml(name)}</h2><p class="page-note">${escapeHtml(currentUser.email || '')}</p></div></div></div>
     <div class="page-sheet"><div class="soft-card account-list">${link('/privacy.html', 'lock', 'Kebijakan privasi')}${link('/terms.html', 'doc', 'Syarat layanan')}<button data-logout>${icon('exit', 20)}<span>Keluar</span></button></div>
-      <button class="text-btn danger wide" data-step="1">Hapus akun</button></div>`;
+      <button class="text-btn danger wide" data-step="1">Hapus akun</button><p class="device-code">Kode perangkat: ${deviceCode()}</p></div>`;
 }
 
 function recordingCountText() {
@@ -191,6 +191,7 @@ async function downloadRecordings() {
     document.querySelector('#akun-root [data-download-area] a')?.click(); // kalau diblokir browser, tombolnya tetap ada
   } catch (e) {
     console.warn('Unduh rekaman gagal:', e);
+    reportProblem('Rekaman gagal diunduh', e);
     drawDownload('');
     showToast('Rekaman belum bisa diunduh. Cek koneksi, lalu coba lagi');
   }
@@ -223,6 +224,7 @@ async function deleteAccount() {
     if (!deleted) throw new Error('Masih ada rekaman yang belum terhapus');
   } catch (e) {
     console.error('Hapus akun gagal:', e);
+    reportProblem('Hapus akun gagal', e);
     _recordingFiles = null;
     drawCover('failed', filesRemoved);
     return;
