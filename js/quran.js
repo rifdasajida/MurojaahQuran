@@ -124,9 +124,9 @@ const mushafPager = (p, first = 1, last = MUSHAF_PAGES) => `<button class="icon-
 
 // ── Halaman Al-Qur'an ──
 const QURAN_KEY = 'murajaah_quran'; // { view, page, surah }: dibuka lagi di tempat terakhir
-const QURAN_VIEWS = [['mushaf', 'Mushaf', '15 baris per halaman'], ['arti', 'Terjemahan', 'Per ayat, bahasa Indonesia']];
+const QURAN_VIEWS = [['arti', 'Terjemahan', 'Per ayat, bahasa Indonesia'], ['mushaf', 'Mushaf', '15 baris per halaman']]; // yang pertama = tampilan awal
 const quranRoot = document.getElementById('quran-root');
-const quran = { view: 'mushaf', page: 1, surah: 1, ayah: 0, ...(() => { try { return JSON.parse(localStorage.getItem(QURAN_KEY)); } catch (e) { return null; } })() };
+const quran = { view: QURAN_VIEWS[0][0], page: 1, surah: 1, ayah: 0, ...(() => { try { return JSON.parse(localStorage.getItem(QURAN_KEY)); } catch (e) { return null; } })() };
 const rememberQuran = () => localStorage.setItem(QURAN_KEY, JSON.stringify({ view: quran.view, page: quran.page, surah: quran.surah }));
 
 const quranHead = () => `<button class="q-name" data-pick><b>${surahName(quran.surah)}${icon('down', 18)}</b><small>${quran.view === 'mushaf' ? `Juz ${juzOfPage(quran.page)}, halaman ${quran.page}` : `${surahLength(quran.surah)} ayat`}${
