@@ -224,12 +224,12 @@
 .q-no .icon-btn:disabled { opacity: .25; }
 .q-failed { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; font-size: 15px; text-align: center; white-space: normal; }
 .q-body > .q-failed { position: static; min-height: 60%; }
-.q .bismillah { margin-bottom: 8px; font-family: var(--font-ar); font-size: 27px; line-height: 2; text-align: center; color: #8A6410; }
-.q section { padding: 14px 0 16px; border-bottom: 1px solid rgba(12,74,49,.1); }
-.q section p { font-family: var(--font-ar); font-size: 27px; line-height: 2.1; text-align: right; }
-.q section small { display: block; margin-top: 8px; font-size: 15px; line-height: 1.55; color: #40524A; }
-.q section .waiting { width: 70%; height: 14px; border-radius: 6px; background: rgba(12,74,49,.08); }
-.q [data-source] { padding-top: 16px; text-align: center; }
+:is(.q, .list) .bismillah { margin-bottom: 8px; font-family: var(--font-ar); font-size: 27px; line-height: 2; text-align: center; color: #8A6410; }
+:is(.q, .list) section { padding: 14px 0 16px; border-bottom: 1px solid rgba(12,74,49,.1); }
+:is(.q, .list) section p { font-family: var(--font-ar); font-size: 27px; line-height: 2.1; text-align: right; }
+:is(.q, .list) section small { display: block; margin-top: 8px; font-size: 15px; line-height: 1.55; color: #40524A; }
+:is(.q, .list) section .waiting { width: 70%; height: 14px; border-radius: 6px; background: rgba(12,74,49,.08); }
+:is(.q, .list) [data-source] { padding-top: 16px; text-align: center; }
 .nw { white-space: nowrap; }
 .q-views { display: grid; gap: 8px; padding: 8px 0 18px; }
 .q-views button { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border: 1.5px solid transparent; border-radius: 16px; background: #F1F5F2; color: inherit; text-align: left; }
@@ -253,8 +253,15 @@
 #mushafBody .q-a.current i svg { fill: #FFCF5C; stroke: #FFCF5C; }
 #mushafBody.live .q-no .icon-btn { visibility: hidden; }
 #mushafBody .w { padding: 0; border-radius: 5px; text-underline-offset: 6px; }
+#mushafBody.list { display: block; padding: 6px 20px 40px; overflow-y: auto; }
+.list section { border-color: rgba(255,255,255,.1); }
+.list section small, .list [data-source] { color: var(--night-text); }
+.list section .waiting { background: rgba(255,255,255,.1); }
+.list .bismillah { color: var(--light); }
+.list .text-btn { color: var(--light); }
+#mushafBody.list .w { text-underline-offset: 9px; }
 #mushafBody .w.wrong { box-shadow: 0 0 0 2px #FAD9D5; }
-#mushafBody :is(.w.idle, .w.cursor):not([data-peek]) { filter: blur(5px); }
+#mushafBody:not(.list) :is(.w.idle, .w.cursor):not([data-peek]) { filter: blur(5px); }
 .w { padding: 0 2px; border-radius: 8px; }
 .w.correct { color: #fff; }
 .current .w.correct:not(.fixed) { color: #FFE7AE; }

@@ -167,8 +167,12 @@ async function openQuran(surah, ayah = 1) {
   Object.assign(quran, { surah, ayah, page: pageOfAyah(surah, ayah) });
   if (currentPage === 'quran') showQuranPage(); else navTo('quran');
 }
-// Ayat pertama surah ini yang tampil di halaman
-const firstAyahShown = () => quran.view === 'mushaf' && +quranRoot.querySelector(`[data-of^="${quran.surah}:"]`)?.dataset.of.split(':')[1] || 1;
+// Ayat pertama surah ini yang tampil di layar
+function firstAyahShown() {
+  const top = quranRoot.querySelector('.q-body').getBoundingClientRect().top - 8, rows = [...quranRoot.querySelectorAll(`[data-of^="${quran.surah}:"]`)];
+  const row = quran.view === 'mushaf' ? rows[0] : rows.find(el => el.getBoundingClientRect().top >= top) || rows.at(-1);
+  return +row?.dataset.of.split(':')[1] || 1;
+}
 
 // ── Terjemahan ──
 const translations = {};
@@ -181,29 +185,32 @@ async function loadTranslation(surah) {
   if (list.length !== surahLength(surah)) throw new Error('Jumlah ayatnya tidak sama');
   return translations[surah] = list;
 }
+// Dipakai juga layar murojaah. word(kata) = isi tiap katanya. Nomor ayat menempel ke kata terakhirnya, tidak turun baris sendirian.
+function translationRows(n, ayahs, word = w => ayahText({ words: [w] })) {
+  const text = a => { const words = a.words.map(word); return `${words.slice(0, -1).join(' ')} <span class="nw">${words.at(-1)} ${ayahMark(a.n)}</span>`; };
+  return `${hasBismillah(n) ? `<p class="bismillah" lang="ar" dir="rtl">${ayahText(SURAHS[1].ayahs[0])}</p>` : ''}${
+    ayahs.map(a => `<section class="q-a" data-of="${n}:${a.n}"><p lang="ar" dir="rtl">${text(a)}</p><small class="waiting"></small></section>`).join('')}
+    <p class="page-note" data-source></p>`;
+}
 async function drawTranslation() {
   const n = quran.surah, body = quranRoot.querySelector('.q-body');
   const [data, opening] = await Promise.all([loadDynamicSurah(n), loadDynamicSurah(1)]);
   if (!body.isConnected) return;
   body.removeAttribute('aria-busy');
   if (!data || !opening) { body.innerHTML = quranFailed('Surah ini belum bisa dimuat. Cek internetmu.'); return; }
-  // Nomor ayat menempel ke kata terakhirnya, tidak turun baris sendirian
-  const text = a => { const words = a.words.map(w => ayahText({ words: [w] })); return `${words.slice(0, -1).join(' ')} <span class="nw">${words.at(-1)} ${ayahMark(a.n)}</span>`; };
-  body.innerHTML = `${hasBismillah(n) ? `<p class="bismillah" lang="ar" dir="rtl">${ayahText(opening.ayahs[0])}</p>` : ''}${
-    data.ayahs.map(a => `<section class="q-a" data-of="${n}:${a.n}"><p lang="ar" dir="rtl">${text(a)}</p><small class="waiting"></small></section>`).join('')}
-    <p class="page-note" data-source></p>${n < 114 ? `<button class="text-btn wide" data-next>Lanjut ${surahName(n + 1)}</button>` : ''}`;
+  body.innerHTML = `${translationRows(n, data.ayahs)}${n < 114 ? `<button class="text-btn wide" data-next>Lanjut ${surahName(n + 1)}</button>` : ''}`;
   body.scrollTop = 0;
   if (quran.ayah > 1) body.querySelector(`[data-of="${n}:${quran.ayah}"]`)?.scrollIntoView({ block: 'start' });
   quran.ayah = 0;
   rememberQuran();
-  fillTranslation();
+  fillTranslation(body, n);
 }
-async function fillTranslation() {
-  const n = quran.surah, source = quranRoot.querySelector('[data-source]');
+async function fillTranslation(root, n) {
+  const source = root.querySelector('[data-source]');
   source.textContent = '';
   const list = await loadTranslation(n).catch(e => { reportProblem('Terjemahan gagal dimuat', e); return null; });
   if (!source.isConnected) return;
-  quranRoot.querySelectorAll('.q-a small').forEach((el, i) => { el.textContent = list?.[i] || ''; el.classList.remove('waiting'); });
+  root.querySelectorAll('.q-a').forEach(row => { const el = row.querySelector('small'); el.textContent = list?.[row.dataset.of.split(':')[1] - 1] || ''; el.classList.remove('waiting'); });
   source.innerHTML = list ? 'Terjemahan Kementerian Agama RI' : 'Terjemahannya belum bisa dimuat. <button class="text-btn" data-retry-text>Coba lagi</button>';
 }
 
@@ -257,7 +264,7 @@ quranRoot.addEventListener('click', e => {
   else if ('view' in d) openViewSheet();
   else if ('murojaah' in d && quran.surah) openMurojaah({ surah: quran.surah, from: firstAyahShown(), all: true });
   else if ('next' in d) openQuran(quran.surah + 1);
-  else if ('retryText' in d) fillTranslation();
+  else if ('retryText' in d) fillTranslation(quranRoot, quran.surah);
   else if ('retry' in d) showQuranPage();
 });
 document.addEventListener('keydown', e => {

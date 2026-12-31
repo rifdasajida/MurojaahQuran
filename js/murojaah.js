@@ -1,5 +1,6 @@
 // ════════════════════════════════════════════════════════════
-//  LAYAR MUROJAAH: baca dari hafalan di halaman mushaf yang disamarkan
+//  LAYAR MUROJAAH: baca dari hafalan, ayatnya disamarkan. Tampilannya mengikuti pilihan di menu Al-Qur'an:
+//  halaman mushaf, atau per ayat dengan terjemahan (murojaah.list).
 //  Mendengarkan dan menilai bacaan ada di app.js (CEK HAFALAN). Gambar halamannya dari quran.js.
 // ════════════════════════════════════════════════════════════
 const memorizedEntry = n => { const h = hafalanEntry(n); return h?.checkedAyahs.length ? h : null; };
@@ -18,27 +19,32 @@ let guidePlaying = false;
 
 async function openMurojaah({ surah, from, to = 0, all = false }) {
   const page = currentPage, detail = page === 'hafalanku' && hkDetailSurah === surah;
-  // Halaman pertama dan terakhirnya bisa memuat surah lain
-  const loaded = await loadDynamicSurah(surah) && await loadMushaf()
-    && (await Promise.all([pageOfAyah(surah, 1), pageOfAyah(surah, surahLength(surah))].map(loadMushafPage))).every(Boolean);
+  const loaded = await loadReading(surah);
   if (!loaded) { showToast('Surah belum bisa dimuat. Cek internetmu, lalu coba lagi.'); return; }
   if (murojaah || currentPage !== page) return; // sudah terbuka, atau pindah halaman selagi memuat
   openNightScreen('murojaah-session', closeMurojaah);
   startReading({ surah, from, to, all, detail });
 }
+async function loadReading(surah) {
+  if (!await loadDynamicSurah(surah) || !await loadDynamicSurah(1)) return false;
+  if (quran.view === 'arti') return true;
+  // Halaman pertama dan terakhirnya bisa memuat surah lain
+  return await loadMushaf() && (await Promise.all([pageOfAyah(surah, 1), pageOfAyah(surah, surahLength(surah))].map(loadMushafPage))).every(Boolean);
+}
 // Surah berikutnya dibuka di layar yang sama
 function startReading({ surah, from, to = 0, all = false, detail = false }) {
   currentSurah = surah;
   localStorage.setItem('murajaah_last_surah', surah);
-  murojaah = { surah, from: from || 1, to, all, detail, round: hafalanEntry(surah)?.round || [] };
+  const list = quran.view === 'arti';
+  murojaah = { surah, from: from || 1, to, all, detail, list, round: hafalanEntry(surah)?.round || [] };
   document.getElementById('murojaah-session').innerHTML = `<div class="night-head"><button class="icon-btn" data-close aria-label="Berhenti dan kembali">${icon('close')}</button><b>${surahName(surah)}<small data-place></small></b></div>
-    <div class="q-body mode-uji" id="mushafBody"><div class="q-page"></div><div class="q-no"></div></div><div id="murojaah-foot"></div>`;
+    <div class="q-body mode-uji${list ? ' list' : ''}" id="mushafBody">${list ? '' : '<div class="q-page"></div><div class="q-no"></div>'}</div><div id="murojaah-foot"></div>`;
   restartMurojaah();
   document.querySelector('#murojaah-foot [data-mic]').focus({ preventScroll: true });
 }
 async function reviewNext(surah) {
   const before = murojaah;
-  const loaded = await loadDynamicSurah(surah) && (await Promise.all([pageOfAyah(surah, 1), pageOfAyah(surah, surahLength(surah))].map(loadMushafPage))).every(Boolean);
+  const loaded = await loadReading(surah);
   if (murojaah !== before) return;
   if (!loaded) { showToast('Surah belum bisa dimuat. Cek internetmu, lalu coba lagi.'); return; }
   startReading({ surah, from: reviewPortion(hafalanEntry(surah)).from });
@@ -51,7 +57,7 @@ function closeMurojaah() {
   if (!murojaah.done) saveReview();
   else if (readingResult().read.length) activityNote = `Selesai mengulang ${surahName(murojaah.surah)}`;
   if (murojaah.detail) hkKeepDetail = murojaah.surah;
-  if (currentPage === 'quran') Object.assign(quran, { surah: murojaah.surah, page: murojaah.page });
+  if (currentPage === 'quran') Object.assign(quran, { surah: murojaah.surah, ...(murojaah.list ? { ayah: murojaah.ayahs[currentAyahIndex] } : { page: murojaah.page }) });
   murojaah = null;
   resetReading();
   allWords = [];
@@ -94,12 +100,23 @@ function renderMushaf() {
   prepareRefWords(allWords, surah);
   murojaah.ayahs = ayahs.map(a => a.n);
   murojaah.start = Math.max(0, ayahs.findIndex(a => a.n >= from));
-  murojaah.pages = [pageOfAyah(surah, murojaah.ayahs[0]), pageOfAyah(surah, murojaah.ayahs.at(-1))];
+  if (murojaah.list) showReadingList(ayahs);
+  else murojaah.pages = [pageOfAyah(surah, murojaah.ayahs[0]), pageOfAyah(surah, murojaah.ayahs.at(-1))];
   currentAyahIndex = murojaah.start;
   cursor = liveEnd = allWords.findIndex(w => w.ayahIndex === murojaah.start);
   for (let i = 0; i < cursor; i++) allWords[i].el.className = 'w passed';
   murojaah.page = 0;
   highlightCursor(true);
+  updateCurrentAyahHighlight();
+}
+// Tampilan terjemahan: semua ayat yang dinilai, digeser ke bawah
+function showReadingList(ayahs) {
+  const { surah, words, to } = murojaah, body = document.getElementById('mushafBody');
+  body.innerHTML = translationRows(surah, ayahs, () => '<b></b>');
+  body.querySelectorAll('.q-a').forEach((row, i) => { const own = words.get(ayahs[i].n); row.querySelectorAll('b').forEach((b, at) => b.replaceWith(own[at])); });
+  body.scrollTop = 0;
+  document.querySelector('#murojaah-session [data-place]').textContent = to ? `Ayat ${ayahs[0].n} sampai ${ayahs.at(-1).n}` : `${ayahs.length} ayat`;
+  fillTranslation(body, surah);
 }
 // Tampilkan satu halaman mushaf, dengan kata-kata yang dinilai di tempatnya
 function showReadingPage(p, moving = true) {
@@ -117,6 +134,7 @@ function showReadingPage(p, moving = true) {
 }
 // Halaman yang tidak punya ayat hafalan dilewati
 function turnReading(step) {
+  if (murojaah.list) return;
   const { surah, ayahs, pages, page } = murojaah, own = new Set(ayahs.map(n => pageOfAyah(surah, n)));
   let p = page + step;
   while (p >= pages[0] && p <= pages[1] && !own.has(p)) p += step;
@@ -124,6 +142,7 @@ function turnReading(step) {
 }
 // Buka halaman tempat ayat ini, misalnya untuk melihat kata yang keliru
 function showAyah(ayah) {
+  if (murojaah.list) return; // semua ayatnya sudah ada di layar
   const p = pageOfAyah(murojaah.surah, ayah);
   clearTimeout(murojaah.turning);
   murojaah.turning = 0;
@@ -142,6 +161,7 @@ function highlightCursor(jump) {
 const PAGE_TURN_MS = 600;
 function followWord(jump) {
   if (!document.getElementById('mushafBody')) return; // layarnya sudah ditutup
+  if (murojaah.list) { scrollToWord(allWords[liveEnd].el, jump); return; }
   const nextPage = () => pageOfAyah(murojaah.surah, allWords[Math.min(liveEnd, allWords.length - 1)].ayahN);
   const turn = () => {
     murojaah.turning = 0;
@@ -155,7 +175,7 @@ function followWord(jump) {
 // Di layar pendek halamannya bisa digeser. Geser hanya kalau katanya sudah mendekati tepi, supaya bacaan tidak terus bergerak
 function scrollToWord(el, jump) {
   if (!el.isConnected) return; // layarnya sudah ditutup
-  const body = document.querySelector('#mushafBody .q-page'), box = body.getBoundingClientRect(), word = el.getBoundingClientRect();
+  const body = document.querySelector(murojaah.list ? '#mushafBody' : '#mushafBody .q-page'), box = body.getBoundingClientRect(), word = el.getBoundingClientRect();
   if (word.top > box.top + box.height * .12 && word.bottom < box.top + box.height * .72) return;
   if (word.top >= box.top && body.scrollTop === 0 && word.bottom < box.top + box.height * .72) return;
   body.scrollBy({ top: word.top - box.top - box.height * .3, behavior: jump || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -298,14 +318,15 @@ document.getElementById('murojaah-session').addEventListener('click', e => {
   const word = e.target.closest('.mode-uji .w.idle, .mode-uji .w.cursor');
   const wrong = e.target.closest('.mode-uji .w.wrong');
   if (wrong) return openMistake(allWords.findIndex(w => w.el === wrong));
-  const number = e.target.closest('.mode-uji .q-a:not(.off) > i');
+  const number = e.target.closest('.mode-uji .q-a:not(.off) i');
   if (word) return peek([word], 2500);
-  if (number) return peek(murojaah.words.get(+number.parentElement.dataset.of.split(':')[1]), 4000);
+  if (number) return peek(murojaah.words.get(+number.closest('.q-a').dataset.of.split(':')[1]), 4000);
   const button = e.target.closest('button');
   if (!button) return;
   const d = button.dataset;
   if ('close' in d) closeLayer();
   else if (d.turn) turnReading(+d.turn);
+  else if ('retryText' in d) fillTranslation(document.getElementById('mushafBody'), murojaah.surah);
   else if ('finish' in d) finishReading();
   else if ('mic' in d) { stopGuide(); if (sessionActive) stopSession(true); else startSession(); }
   else if (d.repeat) repeatAyah(+d.repeat);
