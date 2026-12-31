@@ -184,22 +184,27 @@
 .number-grid [aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: #fff; }
 
 /* ── Al-Qur'an dan halaman mushaf (quran.js, dipakai juga layar murojaah) ── */
-.quran-page .topbar, .quran-page footer { display: none; }
+.no-topbar .topbar, .quran-page footer { display: none; }
 .quran-page #app { padding: 0; overflow: hidden; }
 #page-quran.active { height: 100%; }
 /* fixed seperti menu bawah: di Safari iPhone 100vh lebih tinggi dari layar yang terlihat, tombolnya jadi tertutup menu */
-.q { position: fixed; inset: 0; width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); background: #FFFDF7; color: #17251D; }
+.q { position: fixed; inset: 0; width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); background: var(--bg); color: var(--text); }
 .q button, .q-failed button { font-family: var(--font); cursor: pointer; }
-.q-head { flex: none; display: flex; align-items: center; gap: 6px; min-height: 64px; padding: 8px 8px 8px 18px; border-bottom: 1px solid rgba(12,74,49,.09); }
+.q-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 14px 16px 38px; color: #fff; background: linear-gradient(var(--night-1), var(--night-3)); }
 .q-name { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
-.q-name b { display: flex; align-items: center; gap: 5px; font-size: 20px; letter-spacing: -.4px; }
-.q-name small { display: block; font-size: 13px; color: var(--muted); }
-.q-mine { margin-left: 8px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.q-name b { white-space: nowrap; display: flex; align-items: center; gap: 5px; font-size: 20px; letter-spacing: -.4px; }
+.q-name small { display: flex; flex-wrap: wrap; column-gap: 8px; font-size: 13px; color: var(--night-text); }
+.q-mine { font-weight: 700; color: var(--light); white-space: nowrap; }
 .q-mine svg { margin-right: 3px; vertical-align: -2px; }
-.q-layout { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 700; }
+@media (max-width: 345px) { .q-name b { font-size: 17px; } .q-head .ghost-btn { padding: 0 12px 0 10px; font-size: 13px; } }
 .q-body { flex: 1; min-height: 0; padding: 14px 20px 28px; overflow-y: auto; scrollbar-width: none; }
-.is-mushaf .q-body, .q-body.mode-uji { display: flex; flex-direction: column; padding: 8px 10px 0; overflow: hidden; }
-.q-foot { flex: none; padding: 6px 16px calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); }
+.q .q-body { position: relative; margin-top: -24px; padding: 10px 20px 136px; border-radius: 24px 24px 0 0; background: var(--bg); }
+.q .q-foot { position: absolute; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
+.q.is-mushaf .q-body, .q-body.mode-uji { display: flex; flex-direction: column; padding: 8px 10px 0; overflow: hidden; }
+.q.is-mushaf .q-body { padding: 14px 12px 0; }
+.q.is-mushaf .q-foot { position: relative; flex: none; margin-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); bottom: 0; padding: 10px 22px 20px; background: none; }
+.q.is-mushaf .q-foot::before { inset: 0 12px 10px; }
+.is-mushaf .q-page { background: #fff; }
 .q-page { position: relative; flex: 1; min-height: 0; padding: 7px 9px; overflow: hidden auto; scrollbar-width: none; border: 1.5px solid #CFA44A; outline: 1px solid rgba(207,164,74,.45); outline-offset: -5px; border-radius: 5px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .q-page[aria-busy]:empty::after, .q-body[aria-busy]:empty::after { content: ''; position: absolute; inset: 26px 20px; border-radius: 6px; background: repeating-linear-gradient(rgba(12,74,49,.07) 0 12px, transparent 12px 38px); }
 .q-body[aria-busy] { position: relative; }
@@ -237,7 +242,7 @@
 .q-views { display: grid; gap: 8px; padding: 8px 0 18px; }
 .q-views button { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border: 1.5px solid transparent; border-radius: 16px; background: #F1F5F2; color: inherit; text-align: left; }
 .q-views [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
-.q-views button > svg:first-child { width: 46px; height: 56px; border-radius: 7px; background: #FFFDF7; fill: none; stroke: #7D9287; stroke-width: 2.4; stroke-linecap: round; }
+.q-views button > svg:first-child { width: 46px; height: 56px; border-radius: 7px; background: #fff; fill: none; stroke: #7D9287; stroke-width: 2.4; stroke-linecap: round; }
 .q-views .gold { stroke: #CFA44A; stroke-width: 1.6; }
 .q-views .bar { stroke-width: 4; }
 .q-views .soft { stroke: #C6D2CB; }

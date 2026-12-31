@@ -196,7 +196,8 @@ function navTo(page) {
   });
   document.getElementById('page-' + page).classList.add('active');
   document.body.classList.toggle('full-page', page === 'akun'); // tanpa bar atas dan bawah
-  document.body.classList.toggle('quran-page', page === 'quran'); // tanpa bar atas
+  document.body.classList.toggle('quran-page', page === 'quran');
+  document.body.classList.toggle('no-topbar', ['hafalanku', 'quran', 'audio', 'sambung'].includes(page)); // logo dan akun cukup di Beranda
   const navBtn = document.getElementById('nav-' + page);
   if (navBtn) {
     navBtn.classList.add('active');

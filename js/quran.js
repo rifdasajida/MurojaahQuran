@@ -130,7 +130,7 @@ const quran = { view: QURAN_VIEWS[0][0], page: 1, surah: 1, ayah: 0, ...(() => {
 const rememberQuran = () => localStorage.setItem(QURAN_KEY, JSON.stringify({ view: quran.view, page: quran.page, surah: quran.surah }));
 
 const quranHead = () => `<button class="q-name" data-pick><b>${surahName(quran.surah)}${icon('down', 18)}</b><small>${quran.view === 'mushaf' ? `Juz ${juzOfPage(quran.page)}, halaman ${quran.page}` : `${surahLength(quran.surah)} ayat`}${
-  memorizedEntry(quran.surah) ? `<span class="q-mine">${icon('check', 13)}Hafalanku</span>` : ''}</small></button><button class="q-layout" data-view>${icon('page', 20)}Jenis layout</button>`;
+  memorizedEntry(quran.surah) ? `<span class="q-mine">${icon('check', 13)}Hafalanku</span>` : ''}</small></button><button class="ghost-btn" data-view>${icon('page', 18)}Jenis layout</button>`;
 // Dipanggil navTo
 function showQuranPage() {
   const mushaf = quran.view === 'mushaf';
@@ -138,7 +138,7 @@ function showQuranPage() {
   quranRoot.innerHTML = `<div class="q-head">${quranHead()}</div>${mushaf
     ? `<div class="q-body"><div class="q-page" aria-busy="true"></div><div class="q-no">${mushafPager(quran.page)}</div></div>`
     : '<div class="q-body" aria-busy="true"></div>'}
-    <div class="q-foot"><button class="btn-gold" data-murojaah>${icon('mic', 19)}Murojaah</button></div>`;
+    <div class="q-foot dock"><button class="btn-primary" data-murojaah>${icon('mic', 19)}Murojaah</button></div>`;
   if (mushaf) drawQuranPage(); else drawTranslation();
 }
 const quranFailed = text => `<div class="q-failed"><p>${text}</p><button class="btn-primary" data-retry>Coba lagi</button></div>`;
