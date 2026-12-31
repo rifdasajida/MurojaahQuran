@@ -84,31 +84,30 @@ function murojaahFinish() {
   const backTo = selector => { hideFinish(root); root.querySelector('#murojaah-foot ' + selector).focus({ preventScroll: true }); };
   const seeNotes = () => {
     backTo(murojaah.done ? '.btn-primary' : '[data-mic]');
-    if (!murojaah.done) root.querySelector('.w.wrong')?.scrollIntoView({ block: 'center' });
+    showAyah(wrong[0]);
+    root.querySelector('.w.wrong')?.scrollIntoView({ block: 'center' });
   };
+  const mine = memorizedEntry(surah), next = mine && reviewTurn().find(h => h.surahNum !== surah && !reviewedToday(h));
+  // Ayat yang baru dibaca dan belum tercatat: ditawarkan masuk Hafalanku
+  const extra = read.filter(n => !mine?.checkedAyahs.includes(n));
+  let offered = !extra.length;
+  const offer = after => { offered = true; openKeepSheet({ surah, ayahs: extra, weak: wrong.filter(n => extra.includes(n)) }, after); };
+  const leave = () => offered ? closeLayer() : offer(closeLayer);
+  if (extra.length) setTimeout(() => { if (!offered && root.querySelector('.finish') === screen && !document.querySelector('.pick-sheet.open')) offer(); }, 1700);
   showFinish(root, {
     art: shamsa({ total: list.length, now: reached.length, off: [...new Set([...wrong, ...skipped])].map(n => list.indexOf(n) + 1), inside: surahInside(surah) }),
-    kicker: 'Alhamdulillah', title: `Hafalan ${nameNoBreak(surah)}<br>makin kuat`,
+    kicker: 'Alhamdulillah', title: mine ? `Hafalan ${nameNoBreak(surah)}<br>makin kuat` : `Murojaah ${nameNoBreak(surah)}<br>selesai`,
     note: wrong.length ? `Catatan di ayat ${ayahNotes(wrong)}` : missed || `${range}, lancar semua`,
     extra: wrong.length ? missed : '',
     onNote: wrong.length ? seeNotes : null,
     buttons: wrong.length
-      ? [[`Ulangi ayat ${wrong[0]}`, () => { hideFinish(root); repeatAyah(murojaah.ayahs.indexOf(wrong[0])); }], ['Selesai dulu', closeLayer]]
-      : end < ayahs.length ? [['Selesai', closeLayer], [`Lanjut ayat ${ayahs[end]}`, () => backTo('[data-mic]')]]
-      : [[finishLabel(), closeLayer]],
+      ? [[`Ulangi ayat ${wrong[0]}`, () => { hideFinish(root); repeatAyah(murojaah.ayahs.indexOf(wrong[0])); }], ['Selesai dulu', leave]]
+      : end < ayahs.length ? [['Selesai', leave], [`Lanjut ayat ${ayahs[end]}`, () => backTo('[data-mic]')]]
+      : next ? [[`Lanjut ${surahName(next.surahNum)}`, () => offered ? reviewNext(next.surahNum) : offer(() => reviewNext(next.surahNum))], ['Selesai dulu', leave]]
+      : [[finishLabel(), leave]],
   });
+  const screen = root.querySelector('.finish');
 }
-// Mode baca: tidak dicek dan tidak menambah streak, jadi ajakannya langsung murojaah
-function readingFinish() {
-  const { surah, ayahs } = murojaah, seen = finishSeen;
-  showFinish(document.getElementById('murojaah-session'), {
-    art: shamsa({ total: ayahs.length, inside: surahInside(surah) }),
-    kicker: 'Alhamdulillah', title: `Selesai baca<br>${nameNoBreak(surah)}`, note: 'Sekarang coba dari hafalan, yuk',
-    buttons: [['Mulai murojaah', () => { murojaah.mode = 'uji'; restartMurojaah(); document.querySelector('#murojaah-foot [data-mic]').focus({ preventScroll: true }); }], ['Selesai dulu', closeLayer]],
-  });
-  finishSeen = seen;
-}
-
 // ── Sesudah setoran ──
 // "26 November", tahunnya hanya disebut kalau bukan tahun ini
 const longDate = day => new Date(day + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', ...(day.slice(0, 4) !== localDateStr().slice(0, 4) && { year: 'numeric' }) });

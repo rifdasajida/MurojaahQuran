@@ -25,6 +25,7 @@ const ICONS = {
   hide: '<path d="M3 3l18 18M10 5.200A9.500 9.500 0 0 1 12 5c6.400 0 10 7 10 7a17 17 0 0 1-3 3.800M6.500 6.700A17 17 0 0 0 2 12s3.600 7 10 7a9.600 9.600 0 0 0 5-1.400"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/>',
+  page: '<rect x="4.500" y="3" width="15" height="18" rx="2.500"/><path d="M8.500 8h7M8.500 12h7M8.500 16h4"/>',
   alert: '<path d="M12 6v8M12 18v.1"/>',
 };
 const icon = (name, size = 22) =>
@@ -50,9 +51,6 @@ function relativeDay(date) {
   const n = daysSince(date);
   return n < 1 ? 'hari ini' : n === 1 ? 'kemarin' : `${n} hari lalu`;
 }
-// Yang paling lama belum diulang di depan
-const reviewOrder = list => [...list].sort((a, b) => (a.lastReviewed || '').localeCompare(b.lastReviewed || ''));
-
 const matchesSearch = (n, query) => `${n}. ${surahName(n)}`.toLowerCase().includes(query.toLowerCase().trim());
 const searchBox = query => `<input class="search-box" type="search" placeholder="Cari nama atau nomor surah" aria-label="Cari surah" value="${escapeHtml(query)}">`;
 const noResult = text => `<p class="page-note empty">${text}</p>`;
@@ -111,10 +109,13 @@ document.addEventListener('keydown', e => {
 // ── Layar malam satu layar penuh (pemutar audio, sesi murojaah, soal sambung ayat) ──
 let _nightClose = null;
 // onClose dipanggil saat layarnya ditutup dengan cara apa pun: tombol, Esc, tombol kembali, pindah halaman
+// Kalau masih ada layar lain yang terbuka, layarnya diganti tanpa menambah riwayat
 function openNightScreen(id, onClose) {
+  const swap = !!document.querySelector('.night-screen.open');
+  if (swap) closeNightScreens();
   document.getElementById(id).classList.add('open');
   _nightClose = onClose;
-  pushLayer();
+  if (!swap) pushLayer();
 }
 function closeNightScreens() {
   const open = document.querySelector('.night-screen.open');
@@ -140,6 +141,9 @@ document.addEventListener('keydown', e => {
 // Teks ayat; tanda waqaf tidak boleh pindah baris dari katanya
 const ayahText = ayah => ayah.words.map(w => escapeHtml(w).replace(/ /g, '\u00A0')).join(' ');
 const ayahSize = ayah => { const n = ayah.words.join(' ').length; return n > 240 ? ' longest' : n > 80 ? ' long' : ''; };
+
+// Baris pilihan besar di dalam lembar
+const choiceRow = (data, art, title, note = '') => `<button class="choice-row" ${data}><i>${icon(art, 24)}</i><span><b>${title}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
 
 // ── Pilih satu surah dari lembar ──
 function openSurahSheet(current, onPick) {

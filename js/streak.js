@@ -123,11 +123,6 @@ function unfinishedSurah(data) {
   const last = +localStorage.getItem('murajaah_hafal_terakhir');
   return list.find(h => h.surahNum === last) || list[0];
 }
-// Yang paling lama tidak diulang. Yang terakhir kali ada kelirunya dianggap seminggu lebih lama.
-function surahToReview(data) {
-  const age = h => (h.lastReviewed ? daysSince(h.lastReviewed) : 1e4) + (h.weak?.length ? 7 : 0);
-  return data.filter(h => h.checkedAyahs.length).sort((a, b) => age(b) - age(a))[0];
-}
 // Surah panjang diulang per bagian: mulai dari yang terakhir keliru, atau dari yang belum kebagian (h.round)
 function reviewPortion(h) {
   const list = [...h.checkedAyahs].sort((a, b) => a - b), done = new Set(h.round), weak = new Set(h.weak);
@@ -140,8 +135,8 @@ function reviewPortion(h) {
 // null = hafalan dan murojaah hari ini sudah
 function todayAction() {
   const data = getHafalankuData(), today = localDateStr();
-  if (!data.length) return { kind: 'new', note: 'Yuk, mulai hafalan', title: 'Pilih surah pertamamu', label: 'Mulai' };
-  const learning = unfinishedSurah(data), review = surahToReview(data);
+  if (!data.length) return hafalanWaiting() ? null : { kind: 'new', note: 'Sudah punya hafalan?', title: 'Isi Hafalanku', label: 'Mulai' };
+  const learning = unfinishedSurah(data), review = reviewTurn(data)[0]; // hafalanku.js
   const learned = data.some(h => h.recordings.some(r => (r.date || '').slice(0, 10) === today));
   if (learning && !learned) {
     const n = learning.surahNum, begun = learning.checkedAyahs.length || learnProgress(n);
@@ -150,7 +145,7 @@ function todayAction() {
   if (!review || data.some(h => h.lastReviewed?.slice(0, 10) === today)) return null;
   return { kind: 'review', surah: review.surahNum, note: 'Yuk, jaga hafalanmu', title: `Murojaah ${surahName(review.surahNum)}`, label: 'Mulai' };
 }
-function startMurojaah() { navTo('hafalan'); }
+function startMurojaah() { navTo('hafalanku'); } // giliran murojaahnya ada di paling atas
 function startToday() {
   const next = todayAction();
   if (next?.kind === 'learn') { navTo('hafalanku'); openLearning(next.surah); }
