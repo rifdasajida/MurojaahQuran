@@ -170,7 +170,7 @@ async function openQuran(surah, ayah = 1) {
 // Ayat pertama surah ini yang tampil di layar
 function firstAyahShown() {
   const top = quranRoot.querySelector('.q-body').getBoundingClientRect().top - 8, rows = [...quranRoot.querySelectorAll(`[data-of^="${quran.surah}:"]`)];
-  const row = quran.view === 'mushaf' ? rows[0] : rows.find(el => el.getBoundingClientRect().top >= top) || rows.at(-1);
+  const row = quran.view === 'mushaf' ? rows[0] : rows.find(el => { const box = el.getBoundingClientRect(); return box.top + box.height / 3 >= top; }) || rows.at(-1); // tergeser sedikit masih dihitung
   return +row?.dataset.of.split(':')[1] || 1;
 }
 

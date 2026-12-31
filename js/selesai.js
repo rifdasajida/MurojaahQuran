@@ -89,7 +89,7 @@ function murojaahFinish() {
   };
   const mine = memorizedEntry(surah), next = mine && reviewTurn().find(h => h.surahNum !== surah && !reviewedToday(h));
   // Ayat yang baru dibaca dan belum tercatat: ditawarkan masuk Hafalanku
-  const extra = read.filter(n => !mine?.checkedAyahs.includes(n));
+  const extra = [...new Set([...murojaah.before, ...read])].filter(n => !mine?.checkedAyahs.includes(n)).sort((a, b) => a - b);
   let offered = !extra.length;
   const offer = after => { offered = true; openKeepSheet({ surah, ayahs: extra, weak: wrong.filter(n => extra.includes(n)) }, after); };
   const leave = () => offered ? closeLayer() : offer(closeLayer);

@@ -1449,6 +1449,9 @@ function splitAyah(text) {
   const words = [];
   let lead = '';
   text.trim().split(/\s+/).forEach(part => {
+    // Di datanya, sebagian tanda waqaf (dan mim kecil) menempel di awal kata sesudahnya
+    const mark = words.length && !lead ? part.match(/^[\u06D5-\u06DC\u06E2]+(?=[\u0621-\u064A])/)?.[0] : '';
+    if (mark) { words[words.length - 1] += ' ' + mark; part = part.slice(mark.length); }
     if (/[\u0621-\u064A]/.test(part)) { words.push(lead + part); lead = ''; }
     else if (part === '\u06DE' || !words.length) lead += part + ' ';
     else words[words.length - 1] += ' ' + part;

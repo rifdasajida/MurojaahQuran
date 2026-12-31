@@ -36,8 +36,8 @@ function startReading({ surah, from, to = 0, all = false, detail = false }) {
   currentSurah = surah;
   localStorage.setItem('murajaah_last_surah', surah);
   const list = quran.view === 'arti';
-  murojaah = { surah, from: from || 1, to, all, detail, list, round: hafalanEntry(surah)?.round || [] };
-  document.getElementById('murojaah-session').innerHTML = `<div class="night-head"><button class="icon-btn" data-close aria-label="Berhenti dan kembali">${icon('close')}</button><b>${surahName(surah)}<small data-place></small></b></div>
+  murojaah = { surah, from: from || 1, to, all, detail, list, before: [] }; // before = ayat yang dibaca sebelum pindah titik mulai
+  document.getElementById('murojaah-session').innerHTML = `<div class="night-head"><button class="icon-btn" data-close aria-label="Berhenti dan kembali">${icon('close')}</button><b>${surahName(surah)}<small data-place></small></b><button class="soft-btn" data-start-at></button></div>
     <div class="q-body mode-uji${list ? ' list' : ''}" id="mushafBody">${list ? '' : '<div class="q-page"></div><div class="q-no"></div>'}</div><div id="murojaah-foot"></div>`;
   restartMurojaah();
   document.querySelector('#murojaah-foot [data-mic]').focus({ preventScroll: true });
@@ -69,6 +69,30 @@ function resetReading() {
   window._lastProcessedText = null;
   seenOk.clear(); heldWord = null;
 }
+// Pilih mulai dari ayat berapa. Yang sudah dibaca dicatat dulu, lalu bacaannya dimulai dari ayat itu.
+const startChoices = () => { const { surah, all } = murojaah; return (!all && memorizedEntry(surah)?.checkedAyahs) || SURAHS[surah].ayahs.map(a => a.n); };
+function openStartPicker() {
+  if (sessionActive) stopSession(true);
+  const { surah, ayahs, start, all } = murojaah, choices = startChoices();
+  const cells = (typed = '') => choices.filter(n => String(n).startsWith(typed)).map(n => `<button data-ayah="${n}" aria-pressed="${n === ayahs[start]}">${n}</button>`).join('')
+    || `<p class="page-note empty">${typed > surahLength(surah) ? `${surahName(surah)} hanya sampai ayat ${surahLength(surah)}` : `Ayat ${typed} belum ada di Hafalanku`}</p>`;
+  const pick = n => { closePickSheet(); startFrom(n); };
+  openPickSheet({
+    title: 'Mulai dari ayat berapa?', note: all || !memorizedEntry(surah) ? surahName(surah) : `${surahName(surah)}, ayat yang sudah hafal`, tall: choices.length > 60,
+    body: `${choices.length > 20 ? `<input class="search-box" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="go" autocomplete="off" placeholder="Ketik nomor ayat" aria-label="Nomor ayat">` : ''}<div class="ayah-grid start-grid">${cells()}</div>`,
+    onClick: d => pick(+d.ayah),
+    onInput: input => { input.value = input.value.replace(/\D/g, ''); document.querySelector('#pick-sheet .start-grid').innerHTML = cells(input.value.replace(/^0+/, '')); },
+  });
+  const sheet = document.getElementById('pick-sheet'), input = sheet.querySelector('input');
+  if (input) input.onkeydown = e => { if (e.key === 'Enter' && choices.includes(+input.value)) { e.preventDefault(); pick(+input.value); } };
+  if (start) sheet.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'center' });
+}
+function startFrom(ayah) {
+  murojaah.before = [...murojaah.before, ...readingResult().read];
+  if (ayah < murojaah.from || ayah > murojaah.to) murojaah.to = 0; // di luar porsi ajakan Beranda: semua ayat hafalannya
+  Object.assign(murojaah, { from: ayah, chosen: true });
+  restartMurojaah();
+}
 // Mulai dari awal lagi
 function restartMurojaah() {
   stopGuide();
@@ -76,6 +100,7 @@ function restartMurojaah() {
   hideFinish(document.getElementById('murojaah-session'));
   clearTimeout(murojaah.turning);
   if (murojaah.mistakes && !murojaah.done) saveReview();
+  murojaah.round = hafalanEntry(murojaah.surah)?.round || [];
   resetReading();
   Object.assign(murojaah, { mistakes: new Map(), skipped: new Set(), note: null, done: false, chimed: -1, resume: null, turning: 0 });
   renderMushaf();
@@ -104,7 +129,10 @@ function renderMushaf() {
   else murojaah.pages = [pageOfAyah(surah, murojaah.ayahs[0]), pageOfAyah(surah, murojaah.ayahs.at(-1))];
   currentAyahIndex = murojaah.start;
   cursor = liveEnd = allWords.findIndex(w => w.ayahIndex === murojaah.start);
-  for (let i = 0; i < cursor; i++) allWords[i].el.className = 'w passed';
+  for (let i = 0; i < cursor; i++) { allWords[i].el.className = 'w passed'; allWords[i].el.dataset.before = ''; } // tetap disamarkan
+  const button = document.querySelector('#murojaah-session [data-start-at]');
+  button.innerHTML = `Mulai ayat ${murojaah.ayahs[murojaah.start]}${icon('down', 16)}`;
+  button.hidden = startChoices().length < 2;
   murojaah.page = 0;
   highlightCursor(true);
   updateCurrentAyahHighlight();
@@ -239,7 +267,9 @@ function saveReview() {
   const seen = new Set([...murojaah.round, ...read]);
   const complete = h.checkedAyahs.every(n => seen.has(n));
   const round = complete ? [] : h.checkedAyahs.filter(n => seen.has(n));
-  const finished = (murojaah.done || complete) && read.some(n => h.checkedAyahs.includes(n));
+  // Titik mulai dipilih sendiri di tengah surah: belum dihitung sudah diulang sampai semua ayatnya kebagian
+  const reachedEnd = murojaah.done && !(murojaah.chosen && murojaah.start);
+  const finished = (reachedEnd || complete) && read.some(n => h.checkedAyahs.includes(n));
   if (!finished && weak.join() === (h.weak || []).join() && round.join() === (h.round || []).join()) return;
   Object.assign(h, { weak, round });
   if (finished) h.lastReviewed = localDateStr();
@@ -314,7 +344,7 @@ guideAudio.addEventListener('ended', () => guideEnded());
 guideAudio.addEventListener('error', () => guideEnded('Suaranya belum bisa dimuat. Cek internetmu.'));
 
 document.getElementById('murojaah-session').addEventListener('click', e => {
-  const word = e.target.closest('.mode-uji .w.idle, .mode-uji .w.cursor');
+  const word = e.target.closest('.mode-uji .w.idle, .mode-uji .w.cursor, .mode-uji .w[data-before]');
   const wrong = e.target.closest('.mode-uji .w.wrong');
   if (wrong) return openMistake(allWords.findIndex(w => w.el === wrong));
   const number = e.target.closest('.mode-uji .q-a:not(.off) i');
@@ -324,6 +354,7 @@ document.getElementById('murojaah-session').addEventListener('click', e => {
   if (!button) return;
   const d = button.dataset;
   if ('close' in d) closeLayer();
+  else if ('startAt' in d) openStartPicker();
   else if (d.turn) turnReading(+d.turn);
   else if ('finish' in d) finishReading();
   else if ('mic' in d) { stopGuide(); if (sessionActive) stopSession(true); else startSession(); }
