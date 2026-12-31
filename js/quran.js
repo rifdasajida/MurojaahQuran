@@ -129,8 +129,8 @@ const quranRoot = document.getElementById('quran-root');
 const quran = { view: 'mushaf', page: 1, surah: 1, ayah: 0, ...(() => { try { return JSON.parse(localStorage.getItem(QURAN_KEY)); } catch (e) { return null; } })() };
 const rememberQuran = () => localStorage.setItem(QURAN_KEY, JSON.stringify({ view: quran.view, page: quran.page, surah: quran.surah }));
 
-const quranHead = () => `<button class="q-name" data-pick><b>${surahName(quran.surah)}${icon('down', 18)}</b><small>${quran.view === 'mushaf' ? `Juz ${juzOfPage(quran.page)}, halaman ${quran.page}` : `${surahLength(quran.surah)} ayat`}</small></button>${
-  memorizedEntry(quran.surah) ? `<span class="q-mine">${icon('check', 14)}Hafalanku</span>` : ''}<button class="icon-btn" data-view aria-label="Ganti tampilan">${icon('page', 23)}</button>`;
+const quranHead = () => `<button class="q-name" data-pick><b>${surahName(quran.surah)}${icon('down', 18)}</b><small>${quran.view === 'mushaf' ? `Juz ${juzOfPage(quran.page)}, halaman ${quran.page}` : `${surahLength(quran.surah)} ayat`}${
+  memorizedEntry(quran.surah) ? `<span class="q-mine">${icon('check', 13)}Hafalanku</span>` : ''}</small></button><button class="q-layout" data-view>${icon('page', 20)}Jenis layout</button>`;
 // Dipanggil navTo
 function showQuranPage() {
   const mushaf = quran.view === 'mushaf';
@@ -185,12 +185,12 @@ async function loadTranslation(surah) {
   if (list.length !== surahLength(surah)) throw new Error('Jumlah ayatnya tidak sama');
   return translations[surah] = list;
 }
-// Dipakai juga layar murojaah. word(kata) = isi tiap katanya. Nomor ayat menempel ke kata terakhirnya, tidak turun baris sendirian.
-function translationRows(n, ayahs, word = w => ayahText({ words: [w] })) {
+// Dipakai juga layar murojaah, tanpa artinya. word(kata) = isi tiap katanya. Nomor ayat menempel ke kata terakhirnya, tidak turun baris sendirian.
+function translationRows(n, ayahs, { word = w => ayahText({ words: [w] }), meaning = true } = {}) {
   const text = a => { const words = a.words.map(word); return `${words.slice(0, -1).join(' ')} <span class="nw">${words.at(-1)} ${ayahMark(a.n)}</span>`; };
   return `${hasBismillah(n) ? `<p class="bismillah" lang="ar" dir="rtl">${ayahText(SURAHS[1].ayahs[0])}</p>` : ''}${
-    ayahs.map(a => `<section class="q-a" data-of="${n}:${a.n}"><p lang="ar" dir="rtl">${text(a)}</p><small class="waiting"></small></section>`).join('')}
-    <p class="page-note" data-source></p>`;
+    ayahs.map(a => `<section class="q-a" data-of="${n}:${a.n}"><p lang="ar" dir="rtl">${text(a)}</p>${meaning ? '<small class="waiting"></small>' : ''}</section>`).join('')}${
+    meaning ? '<p class="page-note" data-source></p>' : ''}`;
 }
 async function drawTranslation() {
   const n = quran.surah, body = quranRoot.querySelector('.q-body');
@@ -211,7 +211,7 @@ async function fillTranslation(root, n) {
   const list = await loadTranslation(n).catch(e => { reportProblem('Terjemahan gagal dimuat', e); return null; });
   if (!source.isConnected) return;
   root.querySelectorAll('.q-a').forEach(row => { const el = row.querySelector('small'); el.textContent = list?.[row.dataset.of.split(':')[1] - 1] || ''; el.classList.remove('waiting'); });
-  source.innerHTML = list ? 'Terjemahan Kementerian Agama RI' : 'Terjemahannya belum bisa dimuat. <button class="text-btn" data-retry-text>Coba lagi</button>';
+  source.innerHTML = list ? 'Terjemahan Kementerian Agama RI, dari Quran.com' : 'Terjemahannya belum bisa dimuat. <button class="text-btn" data-retry-text>Coba lagi</button>';
 }
 
 // ── Lembar tampilan dan lembar ayat ──
@@ -221,7 +221,7 @@ const VIEW_ART = {
 };
 function openViewSheet() {
   openPickSheet({
-    title: 'Tampilan',
+    title: 'Jenis layout',
     body: `<div class="q-views">${QURAN_VIEWS.map(([key, name, note]) => `<button data-view="${key}" aria-pressed="${quran.view === key}"><svg viewBox="0 0 56 68" aria-hidden="true">${VIEW_ART[key]}</svg><span><b>${name}</b><small>${note}</small></span>${icon('check', 20)}</button>`).join('')}</div>`,
     onClick: d => {
       closePickSheet();

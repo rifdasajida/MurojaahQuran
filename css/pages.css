@@ -187,13 +187,16 @@
 .quran-page .topbar, .quran-page footer { display: none; }
 .quran-page #app { padding: 0; overflow: hidden; }
 #page-quran.active { height: 100%; }
-.q { height: 100%; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); background: #FFFDF7; color: #17251D; }
+/* fixed seperti menu bawah: di Safari iPhone 100vh lebih tinggi dari layar yang terlihat, tombolnya jadi tertutup menu */
+.q { position: fixed; inset: 0; width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); background: #FFFDF7; color: #17251D; }
 .q button, .q-failed button { font-family: var(--font); cursor: pointer; }
 .q-head { flex: none; display: flex; align-items: center; gap: 6px; min-height: 64px; padding: 8px 8px 8px 18px; border-bottom: 1px solid rgba(12,74,49,.09); }
 .q-name { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
 .q-name b { display: flex; align-items: center; gap: 5px; font-size: 20px; letter-spacing: -.4px; }
 .q-name small { display: block; font-size: 13px; color: var(--muted); }
-.q-mine { flex: none; display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; color: var(--accent); }
+.q-mine { margin-left: 8px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.q-mine svg { margin-right: 3px; vertical-align: -2px; }
+.q-layout { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 700; }
 .q-body { flex: 1; min-height: 0; padding: 14px 20px 28px; overflow-y: auto; scrollbar-width: none; }
 .is-mushaf .q-body, .q-body.mode-uji { display: flex; flex-direction: column; padding: 8px 10px 0; overflow: hidden; }
 .q-foot { flex: none; padding: 6px 16px calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); }
@@ -255,10 +258,7 @@
 #mushafBody .w { padding: 0; border-radius: 5px; text-underline-offset: 6px; }
 #mushafBody.list { display: block; padding: 6px 20px 40px; overflow-y: auto; }
 .list section { border-color: rgba(255,255,255,.1); }
-.list section small, .list [data-source] { color: var(--night-text); }
-.list section .waiting { background: rgba(255,255,255,.1); }
 .list .bismillah { color: var(--light); }
-.list .text-btn { color: var(--light); }
 #mushafBody.list .w { text-underline-offset: 9px; }
 #mushafBody .w.wrong { box-shadow: 0 0 0 2px #FAD9D5; }
 #mushafBody:not(.list) :is(.w.idle, .w.cursor):not([data-peek]) { filter: blur(5px); }

@@ -1,6 +1,6 @@
 // ════════════════════════════════════════════════════════════
 //  LAYAR MUROJAAH: baca dari hafalan, ayatnya disamarkan. Tampilannya mengikuti pilihan di menu Al-Qur'an:
-//  halaman mushaf, atau per ayat dengan terjemahan (murojaah.list).
+//  halaman mushaf, atau per ayat (murojaah.list). Artinya tidak ditampilkan, supaya tidak jadi petunjuk.
 //  Mendengarkan dan menilai bacaan ada di app.js (CEK HAFALAN). Gambar halamannya dari quran.js.
 // ════════════════════════════════════════════════════════════
 const memorizedEntry = n => { const h = hafalanEntry(n); return h?.checkedAyahs.length ? h : null; };
@@ -109,14 +109,13 @@ function renderMushaf() {
   highlightCursor(true);
   updateCurrentAyahHighlight();
 }
-// Tampilan terjemahan: semua ayat yang dinilai, digeser ke bawah
+// Tampilan per ayat: semua ayat yang dinilai, digeser ke bawah
 function showReadingList(ayahs) {
   const { surah, words, to } = murojaah, body = document.getElementById('mushafBody');
-  body.innerHTML = translationRows(surah, ayahs, () => '<b></b>');
+  body.innerHTML = translationRows(surah, ayahs, { word: () => '<b></b>', meaning: false });
   body.querySelectorAll('.q-a').forEach((row, i) => { const own = words.get(ayahs[i].n); row.querySelectorAll('b').forEach((b, at) => b.replaceWith(own[at])); });
   body.scrollTop = 0;
   document.querySelector('#murojaah-session [data-place]').textContent = to ? `Ayat ${ayahs[0].n} sampai ${ayahs.at(-1).n}` : `${ayahs.length} ayat`;
-  fillTranslation(body, surah);
 }
 // Tampilkan satu halaman mushaf, dengan kata-kata yang dinilai di tempatnya
 function showReadingPage(p, moving = true) {
@@ -326,7 +325,6 @@ document.getElementById('murojaah-session').addEventListener('click', e => {
   const d = button.dataset;
   if ('close' in d) closeLayer();
   else if (d.turn) turnReading(+d.turn);
-  else if ('retryText' in d) fillTranslation(document.getElementById('mushafBody'), murojaah.surah);
   else if ('finish' in d) finishReading();
   else if ('mic' in d) { stopGuide(); if (sessionActive) stopSession(true); else startSession(); }
   else if (d.repeat) repeatAyah(+d.repeat);
