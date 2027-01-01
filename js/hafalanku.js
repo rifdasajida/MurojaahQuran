@@ -39,7 +39,7 @@ function turnCard(data) {
   const h = reviewTurn(data).find(x => !reviewedToday(x));
   if (!h) return '';
   const n = h.surahNum, from = reviewPortion(h).from; // streak.js
-  return `<div class="turn"><h3>Masih ingat lanjutannya?</h3><p lang="ar" data-start-of="${n}:${from}">${turnWords(h, from)}</p>
+  return `<div class="hk-turn"><h3>Masih ingat lanjutannya?</h3><p lang="ar" data-start-of="${n}:${from}">${turnWords(h, from)}</p>
     <div><span><b>${surahName(n)}</b><small>${turnReason(h)}${from > Math.min(...h.checkedAyahs) ? `, mulai ayat ${from}` : ''}</small></span><button class="btn-primary" data-turn-start="${n}">${icon('mic', 18)}Murojaah</button></div></div>`;
 }
 // Dua kata pertama terlihat. Ayat yang cuma satu dua kata disambung ke ayat hafalan berikutnya.
@@ -66,11 +66,11 @@ const finishedToday = data => data.filter(h => isComplete(h) && lastSetor(h).sli
 function learningTop(data) {
   const learning = unfinishedSurah(data), h = learning || finishedToday(data), add = `${icon('plus', 18)}Tambah hafalan`; // streak.js
   const addMain = `<button class="btn-gold" data-goal="add">${add}</button>`;
-  if (!h) return `<div class="now-none"><b>Mau hafal surah apa lagi?</b><small>${data.length} surah sudah kamu hafal.</small></div>${addMain}`;
+  if (!h) return `<div class="hk-none"><b>Mau hafal surah apa lagi?</b><small>${data.length} surah sudah kamu hafal.</small></div>${addMain}`;
   const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n);
-  return `<button class="now" data-open="${n}" aria-label="${surahName(n)}, ${done} dari ${total} ayat. Lihat detail"><span><small>${learning ? 'Sedang dihafal' : 'MasyaAllah, sudah hafal'}</small><b>${surahName(n)}${icon('next', 18)}</b></span><em>${done}<i>/${total} ayat</i></em></button>
-    <div class="now-line" style="--done:${done / total}" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><polygon points="${STAR_POINTS}"/></svg></div>
-    ${learning ? `<button class="btn-gold" data-record="${n}">${done || learnProgress(n) ? `Lanjut ayat ${nextLearnAyah(n)}` : 'Mulai menghafal'}</button><button class="now-add" data-goal="add">${add}</button>` : addMain}`;
+  return `<button class="hk-now" data-open="${n}" aria-label="${surahName(n)}, ${done} dari ${total} ayat. Lihat detail"><span><small>${learning ? 'Sedang dihafal' : 'MasyaAllah, sudah hafal'}</small><b>${surahName(n)}${icon('next', 18)}</b></span><em>${done}<i>/${total} ayat</i></em></button>
+    <div class="hk-line" style="--done:${done / total}" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><polygon points="${STAR_POINTS}"/></svg></div>
+    ${learning ? `<button class="btn-gold" data-record="${n}">${done || learnProgress(n) ? `Lanjut ayat ${nextLearnAyah(n)}` : 'Mulai menghafal'}</button><button class="hk-add" data-goal="add">${add}</button>` : addMain}`;
 }
 
 // Ajakan masuk untuk tamu yang sudah punya hafalan; di halaman kosong cukup satu baris
@@ -107,7 +107,7 @@ const HK_SEARCH_FROM = 13; // baru perlu dicari kalau surahnya sebanyak ini
 function hafalanListHtml(data) {
   if (!data.length) return `<div class="page-night"><h2>Hafalanku</h2><p class="page-note">Ulang ayat yang sudah kamu hafal.</p></div><div class="page-sheet">${hafalanWaiting() ? hafalanLoading() : hafalanEmpty()}</div>`;
   if (data.length < HK_SEARCH_FROM) hkQuery = '';
-  return `<div class="page-night patterned"><h2>Hafalanku</h2>${learningTop(data)}</div>
+  return `<div class="page-night hk-pattern"><h2>Hafalanku</h2>${learningTop(data)}</div>
     <div class="page-sheet">${turnCard(data)}${data.length < HK_SEARCH_FROM ? '' : searchBox(hkQuery)}<div data-list>${hafalanRows(data)}</div>${guestNotice()}</div>`;
 }
 
