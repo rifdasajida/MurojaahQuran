@@ -65,6 +65,12 @@
 .notice b { display: block; font-size: 14px; }
 .notice button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 700; }
 .empty-state { padding: 22px 20px 28px; text-align: center; }
+/* Hafalanku masih kosong: isinya di tengah ruang antara kepala halaman dan menu bawah */
+.page.active:has(#hafalanku-root .empty-state) { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100%; }
+body:has(.page.active #hafalanku-root .empty-state) footer { display: none; }
+#app:has(.page.active #hafalanku-root .empty-state) { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px)); }
+#hafalanku-root:has(.empty-state) { display: flex; flex-direction: column; padding-bottom: 0; }
+#hafalanku-root:has(.empty-state) .page-sheet { flex: 1; display: grid; align-content: center; }
 .empty-state img { display: block; width: 210px; height: auto; margin: 0 auto 20px; }
 .empty-state h3 { font-size: 20px; letter-spacing: -.4px; }
 .empty-state p { max-width: 290px; margin: 6px auto 22px; font-size: 14px; line-height: 1.5; color: var(--muted); }
