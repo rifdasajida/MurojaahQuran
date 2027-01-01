@@ -466,6 +466,7 @@ body:has(.page.active #hafalanku-root .empty-state) footer { display: none; }
 .surah-open .progress-line { margin: 8px 0 4px; }
 .surah-row .pill-btn { margin-left: 2px; }
 .page-sheet > .search-box { margin: 6px 0 0; }
+#hafalanku-root .search-box { margin: 2px 0 12px; }
 .empty-state .btn-primary, .empty-state .btn-secondary { width: 100%; margin-top: 0; }
 .empty-state .btn-primary + .btn-secondary { margin-top: 10px; }
 .ayah-grid button { height: 31px; padding: 0; border: 0; border-radius: 9px; background: #BFEBD0; color: var(--accent); font-size: 12px; font-weight: 600; }

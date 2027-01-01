@@ -96,19 +96,21 @@ function completeRow(h) {
   return `<div class="surah-row"><button class="surah-open" data-open="${n}" aria-label="${surahName(n)}, semua ayat sudah hafal. Lihat detail">
       <span><b>${surahName(n)}</b><small>${surahLength(n)} ayat. ${hafalanNote(h)}</small></span>${icon('next', 18)}</button></div>`;
 }
-function hafalanRows(data) {
-  const found = data.filter(h => matchesSearch(h.surahNum, hkQuery));
-  const top = hkQuery ? null : unfinishedSurah(data); // sudah tampil di bagian atas
-  const learning = found.filter(h => !isComplete(h) && h !== top), complete = reviewTurn(found.filter(isComplete));
-  const group = (title, list, row, note = '') => list.length ? `<div class="section-head"><h3>${title}</h3>${note}</div><div class="soft-card">${list.map(row).join('')}</div>` : '';
-  return group(top ? 'Sedang dihafal juga' : 'Sedang dihafal', learning, learningRow) + group('Sudah hafal', complete, completeRow, `<span>${complete.length} surah</span>`) || (hkQuery ? noResult('Surah tidak ditemukan.') : '');
+// Isi "Sudah hafal"; kolom carinya hanya mencari di sini
+function completeList(data) {
+  const found = reviewTurn(data.filter(h => isComplete(h) && matchesSearch(h.surahNum, hkQuery)));
+  return found.length ? `<div class="soft-card">${found.map(completeRow).join('')}</div>` : noResult('Surah tidak ditemukan.');
 }
 const HK_SEARCH_FROM = 13; // baru perlu dicari kalau surahnya sebanyak ini
 function hafalanListHtml(data) {
   if (!data.length) return `<div class="page-night"><h2>Hafalanku</h2><p class="page-note">Ulang ayat yang sudah kamu hafal.</p></div><div class="page-sheet">${hafalanWaiting() ? hafalanLoading() : hafalanEmpty()}</div>`;
-  if (data.length < HK_SEARCH_FROM) hkQuery = '';
+  const top = unfinishedSurah(data), learning = data.filter(h => !isComplete(h) && h !== top); // top sudah tampil di bagian atas
+  const complete = data.filter(isComplete).length, searching = complete >= HK_SEARCH_FROM;
+  if (!searching) hkQuery = '';
   return `<div class="page-night hk-pattern"><h2>Hafalanku</h2>${learningTop(data)}</div>
-    <div class="page-sheet">${turnCard(data)}${data.length < HK_SEARCH_FROM ? '' : searchBox(hkQuery)}<div data-list>${hafalanRows(data)}</div>${guestNotice()}</div>`;
+    <div class="page-sheet">${turnCard(data)}${
+      learning.length ? `<div class="section-head"><h3>Sedang dihafal juga</h3></div><div class="soft-card">${learning.map(learningRow).join('')}</div>` : ''}${
+      complete ? `<div class="section-head"><h3>Sudah hafal</h3><span>${complete} surah</span></div>${searching ? searchBox(hkQuery) : ''}<div data-list>${completeList(data)}</div>` : ''}${guestNotice()}</div>`;
 }
 
 function ayahGrid(h) {
@@ -258,7 +260,7 @@ document.getElementById('hafalanku-root').addEventListener('click', e => {
 document.getElementById('hafalanku-root').addEventListener('input', e => {
   if (!e.target.matches('.search-box')) return;
   hkQuery = e.target.value;
-  document.querySelector('#hafalanku-root [data-list]').innerHTML = hafalanRows(getHafalankuData());
+  document.querySelector('#hafalanku-root [data-list]').innerHTML = completeList(getHafalankuData());
 });
 
 // ── Menambah hafalan: masuk dulu, lalu lanjut ke tujuan semula ──
