@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="/img/ikon-180.png">
 <meta name="theme-color" content="#06281B">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./css/styles.css?v=53">
-<link rel="stylesheet" href="./css/lentera.css?v=6">
-<link rel="stylesheet" href="./css/pages.css?v=26">
+<link rel="stylesheet" href="./css/styles.css?v=54">
+<link rel="stylesheet" href="./css/lentera.css?v=7">
+<link rel="stylesheet" href="./css/pages.css?v=35">
 <!-- Google Analytics (GA4) -->
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-DGTDD0RQ9K"></script>
 <script>
@@ -193,8 +193,8 @@
     </div>
   </div>
 
-  <!-- ══ PAGE: CEK HAFALAN ══ -->
-  <div class="page" id="page-hafalan"><div class="page-body has-dock" id="murojaah-root"></div></div>
+  <!-- ══ PAGE: AL-QUR'AN (isi dari quran.js) ══ -->
+  <div class="page" id="page-quran"><div class="q" id="quran-root"></div></div>
 
   <!-- ══ PAGE: AUDIO ══ -->
   <div class="page" id="page-audio"><div class="page-body has-dock" id="audio-root"></div></div>
@@ -211,54 +211,10 @@
 </main>
 
 <!-- Panel harus di luar #app: di iOS, #app jadi lapisan sendiri dan panelnya ketutup menu bawah -->
-  <!-- ══ MODAL: Tambah Surah ke Hafalanku ══ -->
-  <div class="modal-backdrop" id="hk-add-modal" onclick="closeAddSurahModal(event)" role="dialog" aria-modal="true" aria-labelledby="hk-add-modal-title" aria-hidden="true">
-    <div class="modal-sheet">
-      <div class="modal-handle" aria-hidden="true"></div>
-      <div class="rec-header" style="margin-bottom:16px">
-        <div class="rec-title" id="hk-add-modal-title">Tambah Hafalan</div>
-        <div class="rec-sub">Pilih surah yang sedang kamu hafal</div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:14px">
-        <div>
-          <label class="field-label" for="hk-add-surah-sel">Pilih Surah</label>
-          <select class="select-input" id="hk-add-surah-sel"></select>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">
-          <button class="btn-primary" onclick="addHafalanSurahFromModal()">
-            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            Tambahkan
-          </button>
-          <button class="btn-secondary" onclick="closeAddSurahModal()">Batal</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-<!-- Login prompt modal for Hafalan -->
-<div class="modal-backdrop" id="hk-login-modal" onclick="closeHkLoginModal(event)">
-  <div class="modal-sheet" style="max-height:60vh">
-    <div class="modal-handle"></div>
-    <div style="text-align:center;padding:8px 0 4px">
-      <div style="font-size:36px;margin-bottom:8px">🔐</div>
-      <div class="modal-title" style="margin-bottom:8px">Simpan Progres Hafalanmu</div>
-      <div style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:20px">
-        Masuk ke akunmu supaya progres hafalan tersimpan dengan aman dan bisa diakses dari perangkat manapun.<br><br>
-        <span style="color:var(--muted2);font-size:12px">Tanpa masuk, data disimpan di browser dan bisa hilang jika cache dibersihkan.</span>
-      </div>
-      <button class="btn-primary" onclick="closeHkLoginModal();openAuthModal()" style="margin-bottom:10px">
-        Masuk Sekarang
-      </button>
-      <button class="btn-secondary" onclick="closeHkLoginModal();proceedAddHafalanWithoutLogin()">
-        Lanjut Tanpa Masuk
-      </button>
-    </div>
-  </div>
-</div>
-
 
 <!-- Layar malam satu layar penuh -->
 <div class="night-screen" id="murojaah-session" role="dialog" aria-modal="true" aria-label="Murojaah"></div>
+<div class="night-screen" id="pick-screen" role="dialog" aria-modal="true" aria-label="Pilih surah"></div>
 <div class="night-screen" id="hafal-session" role="dialog" aria-modal="true" aria-label="Menghafal"></div>
 <div class="night-screen" id="sambung-quiz" role="dialog" aria-modal="true" aria-label="Sambung Ayat"></div>
 <div class="night-screen" id="audio-player" role="dialog" aria-modal="true" aria-label="Pemutar audio"></div>
@@ -285,16 +241,16 @@
     <span>Beranda</span>
   </button>
   <button class="nav-item" id="nav-hafalanku" onclick="navTo('hafalanku')">
-    <span class="nav-icon" aria-hidden="true"><svg class="nav-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.2 5 7.2 4.3 3.2 4.4v13.4c4-.1 7 .6 8.8 2.2 1.8-1.6 4.8-2.3 8.8-2.2V4.4c-4-.1-7 .6-8.8 2.2z"/><path d="M12 6.6V20"/></svg><svg class="nav-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.2 5 7.2 4.3 3.2 4.4v13.4c4-.1 7 .6 8.8 2.2 1.8-1.6 4.8-2.3 8.8-2.2V4.4c-4-.1-7 .6-8.8 2.2z"/><path class="nav-cut" d="M12 6.6V20"/></svg></span>
+    <span class="nav-icon" aria-hidden="true"><svg class="nav-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11A1.5 1.5 0 0 1 19 5v15.5L12 16l-7 4.5V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="m9 9.8 2.2 2.2 4-4.2"/></svg><svg class="nav-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11A1.5 1.5 0 0 1 19 5v15.5L12 16l-7 4.5V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="m9 9.8 2.2 2.2 4-4.2" fill="none" stroke="#fff"/></svg></span>
     <span>Hafalanku</span>
+  </button>
+  <button class="nav-item" id="nav-quran" onclick="navTo('quran')">
+    <span class="nav-icon" aria-hidden="true"><svg class="nav-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.2 5 7.2 4.3 3.2 4.4v13.4c4-.1 7 .6 8.8 2.2 1.8-1.6 4.8-2.3 8.8-2.2V4.4c-4-.1-7 .6-8.8 2.2z"/><path d="M12 6.6V20"/></svg><svg class="nav-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.2 5 7.2 4.3 3.2 4.4v13.4c4-.1 7 .6 8.8 2.2 1.8-1.6 4.8-2.3 8.8-2.2V4.4c-4-.1-7 .6-8.8 2.2z"/><path class="nav-cut" d="M12 6.6V20"/></svg></span>
+    <span>Al-Qur'an</span>
   </button>
   <button class="nav-item" id="nav-audio" onclick="navTo('audio')">
     <span class="nav-icon" aria-hidden="true"><svg class="nav-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.5V12a8 8 0 0 1 16 0v2.5" fill="none"/><rect x="3" y="13.5" width="5" height="7" rx="2.2"/><rect x="16" y="13.5" width="5" height="7" rx="2.2"/></svg><svg class="nav-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.5V12a8 8 0 0 1 16 0v2.5" fill="none"/><rect x="3" y="13.5" width="5" height="7" rx="2.2"/><rect x="16" y="13.5" width="5" height="7" rx="2.2"/></svg></span>
     <span>Ulang Audio</span>
-  </button>
-  <button class="nav-item" id="nav-hafalan" onclick="navTo('hafalan')">
-    <span class="nav-icon" aria-hidden="true"><svg class="nav-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="2.8" width="7" height="11.5" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v2.7" fill="none"/></svg><svg class="nav-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="2.8" width="7" height="11.5" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5v2.7" fill="none"/></svg></span>
-    <span>Murojaah</span>
   </button>
   <button class="nav-item" id="nav-sambung" onclick="navTo('sambung')">
     <span class="nav-icon" aria-hidden="true"><svg class="nav-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.6.4l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4L11.5 6.7M14 10a4.5 4.5 0 0 0-6.6-.4L4.8 12.2a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3" fill="none"/></svg><svg class="nav-fill" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4.5 4.5 0 0 0 6.6.4l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4L11.5 6.7M14 10a4.5 4.5 0 0 0-6.6-.4L4.8 12.2a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3" fill="none"/></svg></span>
@@ -372,16 +328,17 @@
 
 <!-- Disimpan sendiri: dari server luar, pustakanya bisa gagal dimuat dan versinya berganti tanpa diuji -->
 <script src="./js/vendor/supabase-2.121.0.js"></script>
-<script src="./js/app.js?v=67"></script>
-<script src="./js/streak.js?v=11"></script>
-<script src="./js/ui.js?v=7"></script>
+<script src="./js/app.js?v=70"></script>
+<script src="./js/streak.js?v=13"></script>
+<script src="./js/ui.js?v=8"></script>
 <script src="./js/target.js?v=1"></script>
-<script src="./js/hafalanku.js?v=7"></script>
+<script src="./js/hafalanku.js?v=11"></script>
 <script src="./js/audio.js?v=3"></script>
-<script src="./js/murojaah.js?v=10"></script>
+<script src="./js/quran.js?v=6"></script>
+<script src="./js/murojaah.js?v=14"></script>
 <script src="./js/sambung.js?v=6"></script>
 <script src="./js/hafal.js?v=9"></script>
-<script src="./js/selesai.js?v=3"></script>
+<script src="./js/selesai.js?v=5"></script>
 <script src="./js/akun.js?v=6"></script>
 <script src="./js/pengingat.js?v=7"></script>
 <script src="./js/teman.js?v=13"></script>
