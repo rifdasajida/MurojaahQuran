@@ -1,11 +1,10 @@
 // ════════════════════════════════════════════════════════════
-//  HALAMAN HAFALANKU: giliran murojaah, daftar surah, dan detail tiap surah
+//  HALAMAN HAFALANKU: surah yang sedang dihafal, ajakan murojaah, daftar surah, dan detail tiap surah
 //  Data, setoran, dan sinkronisasinya ada di app.js.
 // ════════════════════════════════════════════════════════════
 let hkDetailSurah = null;    // surah yang detailnya terbuka
 let hkShowAllAyahs = false;
 let hkFrom = 0;              // murojaah dari ayat ini, dipilih di detail
-let hkSkip = 0;              // berapa kali "Ganti" ditekan
 let hkQuery = '';
 let hkLoadFailed = false;    // diisi onLoggedIn di app.js
 let hkListScroll = 0;
@@ -35,15 +34,43 @@ function reviewTurn(data = getHafalankuData()) {
 }
 const turnReason = h => newlyLearned(h) ? `Baru dihafal ${relativeDay(lastSetor(h))}` : !h.lastReviewed ? 'Belum pernah diulang'
   : daysSince(h.lastReviewed) === 1 ? 'Terakhir diulang kemarin' : `${daysSince(h.lastReviewed)} hari belum diulang`;
-function turnHero(data) {
-  const order = reviewTurn(data), waiting = order.filter(h => !reviewedToday(h)), list = waiting.length ? waiting : order;
-  if (!list.length) return '';
-  const h = list[hkSkip % list.length], n = h.surahNum, from = reviewPortion(h).from; // streak.js
-  const middle = waiting.length && from > Math.min(...h.checkedAyahs) ? `, mulai ayat ${from}` : '';
-  return `<div class="turn"><div class="turn-art">${shamsa({ total: h.checkedAyahs.length, inside: surahInside(n) })}</div>
-      <div role="status">${waiting.length ? `<small>Giliran murojaah</small><b>${surahName(n)}</b><small>${turnReason(h)}${middle}</small>` : '<small>MasyaAllah</small><b>Semua sudah diulang hari ini</b>'}</div>${
-      waiting.length > 1 ? `<button class="turn-swap" data-swap aria-label="Ganti surah">${icon('restart', 20)}<span>Ganti</span></button>` : ''}</div>
-    <button class="btn-gold" data-turn-start="${n}">${icon('mic', 20)}${waiting.length ? 'Mulai murojaah' : `Ulangi ${surahName(n)}`}</button>`;
+// Kartu "Masih ingat lanjutannya?": awal ayat gilirannya, lanjutannya samar. Hilang kalau semua sudah diulang hari ini
+function turnCard(data) {
+  const h = reviewTurn(data).find(x => !reviewedToday(x));
+  if (!h) return '';
+  const n = h.surahNum, from = reviewPortion(h).from; // streak.js
+  return `<div class="turn"><h3>Masih ingat lanjutannya?</h3><p lang="ar" data-start-of="${n}:${from}">${turnWords(h, from)}</p>
+    <div><span><b>${surahName(n)}</b><small>${turnReason(h)}${from > Math.min(...h.checkedAyahs) ? `, mulai ayat ${from}` : ''}</small></span><button class="btn-primary" data-turn-start="${n}">${icon('mic', 18)}Murojaah</button></div></div>`;
+}
+// Dua kata pertama terlihat. Ayat yang cuma satu dua kata disambung ke ayat hafalan berikutnya.
+function turnWords(h, from) {
+  const ayahs = SURAHS[h.surahNum]?.ayahs;
+  if (!ayahs) { loadTurnWords(h.surahNum); return ''; }
+  const words = [];
+  for (let n = from; words.length < 4 && h.checkedAyahs.includes(n); n++) words.push(...ayahs[n - 1].words);
+  const open = ayahs[from - 1].words.length === 1 || words.length === 2 ? 1 : 2;
+  return `${words.slice(0, open).join(' ')} <i aria-hidden="true">${words.slice(open, 4).join(' ')}</i>`;
+}
+async function loadTurnWords(surah) {
+  const loaded = await loadDynamicSurah(surah), line = document.querySelector(`#hafalanku-root [data-start-of^="${surah}:"]`);
+  if (!line || line.textContent) return;
+  const h = hafalanEntry(surah);
+  if (loaded && h) { line.innerHTML = turnWords(h, +line.dataset.startOf.split(':')[1]); return; }
+  line.previousElementSibling.textContent = 'Waktunya murojaah'; // ayatnya gagal dimuat
+  line.remove();
+}
+
+// ── Bagian atas: surah yang sedang dihafal ──
+// Surah yang baru selesai hari ini tetap tampil, asal tidak ada surah lain yang sedang dihafal
+const finishedToday = data => data.filter(h => isComplete(h) && lastSetor(h).slice(0, 10) === localDateStr()).sort((a, b) => (b.recordings.at(-1)?.date || '').localeCompare(a.recordings.at(-1)?.date || ''))[0];
+function learningTop(data) {
+  const learning = unfinishedSurah(data), h = learning || finishedToday(data), add = `${icon('plus', 18)}Tambah hafalan`; // streak.js
+  const addMain = `<button class="btn-gold" data-goal="add">${add}</button>`;
+  if (!h) return `<div class="now-none"><b>Mau hafal surah apa lagi?</b><small>${data.length} surah sudah kamu hafal.</small></div>${addMain}`;
+  const n = h.surahNum, done = h.checkedAyahs.length, total = surahLength(n);
+  return `<button class="now" data-open="${n}" aria-label="${surahName(n)}, ${done} dari ${total} ayat. Lihat detail"><span><small>${learning ? 'Sedang dihafal' : 'MasyaAllah, sudah hafal'}</small><b>${surahName(n)}${icon('next', 18)}</b></span><em>${done}<i>/${total} ayat</i></em></button>
+    <div class="now-line" style="--done:${done / total}" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><polygon points="${STAR_POINTS}"/></svg></div>
+    ${learning ? `<button class="btn-gold" data-record="${n}">${done || learnProgress(n) ? `Lanjut ayat ${nextLearnAyah(n)}` : 'Mulai menghafal'}</button><button class="now-add" data-goal="add">${add}</button>` : addMain}`;
 }
 
 // Ajakan masuk untuk tamu yang sudah punya hafalan; di halaman kosong cukup satu baris
@@ -71,16 +98,17 @@ function completeRow(h) {
 }
 function hafalanRows(data) {
   const found = data.filter(h => matchesSearch(h.surahNum, hkQuery));
-  const learning = found.filter(h => !isComplete(h)), complete = reviewTurn(found.filter(isComplete));
+  const top = hkQuery ? null : unfinishedSurah(data); // sudah tampil di bagian atas
+  const learning = found.filter(h => !isComplete(h) && h !== top), complete = reviewTurn(found.filter(isComplete));
   const group = (title, list, row, note = '') => list.length ? `<div class="section-head"><h3>${title}</h3>${note}</div><div class="soft-card">${list.map(row).join('')}</div>` : '';
-  return group('Sedang dihafal', learning, learningRow) + group('Sudah hafal', complete, completeRow, `<span>${complete.length} surah</span>`) || noResult('Surah tidak ditemukan.');
+  return group(top ? 'Sedang dihafal juga' : 'Sedang dihafal', learning, learningRow) + group('Sudah hafal', complete, completeRow, `<span>${complete.length} surah</span>`) || (hkQuery ? noResult('Surah tidak ditemukan.') : '');
 }
 const HK_SEARCH_FROM = 13; // baru perlu dicari kalau surahnya sebanyak ini
 function hafalanListHtml(data) {
   if (!data.length) return `<div class="page-night"><h2>Hafalanku</h2><p class="page-note">Ulang ayat yang sudah kamu hafal.</p></div><div class="page-sheet">${hafalanWaiting() ? hafalanLoading() : hafalanEmpty()}</div>`;
   if (data.length < HK_SEARCH_FROM) hkQuery = '';
-  return `<div class="page-night"><div class="night-title"><h2>Hafalanku</h2><button class="ghost-btn" data-goal="add">${icon('plus', 17)}Tambah</button></div>${turnHero(data)}</div>
-    <div class="page-sheet">${data.length < HK_SEARCH_FROM ? '' : searchBox(hkQuery)}<div data-list>${hafalanRows(data)}</div>${guestNotice()}</div>`;
+  return `<div class="page-night patterned"><h2>Hafalanku</h2>${learningTop(data)}</div>
+    <div class="page-sheet">${turnCard(data)}${data.length < HK_SEARCH_FROM ? '' : searchBox(hkQuery)}<div data-list>${hafalanRows(data)}</div>${guestNotice()}</div>`;
 }
 
 function ayahGrid(h) {
@@ -212,8 +240,7 @@ document.getElementById('hafalanku-root').addEventListener('click', e => {
   if (d.open) openHafalanDetail(+d.open);
   else if ('back' in d) closeLayer();
   else if (d.goal) startGoal({ kind: d.goal });
-  else if ('swap' in d) { hkSkip++; renderHafalankuList(); }
-  else if (d.turnStart) { hkSkip = 0; reviewSurah(+d.turnStart, { from: reviewPortion(hafalanEntry(+d.turnStart)).from }); }
+  else if (d.turnStart) reviewSurah(+d.turnStart, { from: reviewPortion(hafalanEntry(+d.turnStart)).from });
   else if ('read' in d) openQuran(hkDetailSurah, hkFrom || 1);
   else if (d.at) { hkFrom = hkFrom === +d.at ? 0 : +d.at; renderHafalankuList(); }
   else if ('login' in d) openAuthModal();
@@ -382,7 +409,6 @@ function savePicked() {
   const marks = [...picking.on].map(([surah, to]) => ({ surah, ayahs: Array.from({ length: to }, (_, i) => i + 1) }));
   const ayahs = marks.reduce((sum, m) => sum + m.ayahs.length, 0), picked = new Set(picking.on.keys());
   markMemorized(marks);
-  hkSkip = 0;
   const first = reviewTurn().find(h => picked.has(h.surahNum)).surahNum;
   showFinish(pickRoot, {
     art: shamsa({ total: marks.length, inside: `<strong>${marks.length}</strong><em>surah</em>` }),

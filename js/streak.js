@@ -145,7 +145,7 @@ function todayAction() {
   if (!review || data.some(h => h.lastReviewed?.slice(0, 10) === today)) return null;
   return { kind: 'review', surah: review.surahNum, note: 'Yuk, jaga hafalanmu', title: `Murojaah ${surahName(review.surahNum)}`, label: 'Mulai' };
 }
-function startMurojaah() { navTo('hafalanku'); } // giliran murojaahnya ada di paling atas
+function startMurojaah() { navTo('hafalanku'); } // ajakan murojaahnya ada di sana
 function startToday() {
   const next = todayAction();
   if (next?.kind === 'learn') { navTo('hafalanku'); openLearning(next.surah); }

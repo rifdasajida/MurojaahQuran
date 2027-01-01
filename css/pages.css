@@ -432,18 +432,37 @@ body:has(.page.active #hafalanku-root .empty-state) footer { display: none; }
 .page-body :focus-visible, .pick-sheet :focus-visible { outline: 3px solid #2F9E68; outline-offset: 2px; }
 /* Isi lembar terpangkas di tepi, jadi garis fokusnya di dalam */
 .sheet-body :focus-visible { outline-offset: -3px; }
-/* ── Hafalanku: giliran murojaah dan menambah hafalan ── */
+/* ── Hafalanku: surah yang sedang dihafal, ajakan murojaah, dan menambah hafalan ── */
 .night-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ghost-btn { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -10px 0; padding: 0 16px 0 12px; border: 0; border-radius: 99px; background: rgba(255,255,255,.13); color: #fff; font-size: 14px; font-weight: 700; }
 .page-night.detail .ghost-btn { margin: 0; }
-.turn { display: flex; align-items: center; gap: 14px; margin: 14px 0; }
-.turn-art { flex: none; width: 112px; height: 112px; margin-left: -4px; }
-.turn-art .shamsa { width: 112px; min-width: 0; }
-.turn-art .shamsa, .turn-art .shamsa * { animation: none !important; }
-.turn > [role=status] { flex: 1; min-width: 0; }
-.turn b { display: block; font-size: 24px; line-height: 1.25; letter-spacing: -.6px; }
-.turn small { display: block; font-size: 14px; line-height: 1.4; color: var(--night-text); }
-.turn-swap { flex: none; display: grid; justify-items: center; gap: 2px; min-width: 52px; min-height: 52px; padding: 4px; border: 0; background: none; color: var(--light); font-size: 12px; font-weight: 700; }
+.patterned { position: relative; }
+.patterned > * { position: relative; }
+.patterned::before { content: ''; position: absolute; inset: 0; opacity: .07; -webkit-mask: linear-gradient(to left, #000, transparent 85%); mask: linear-gradient(to left, #000, transparent 85%); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' fill='none' stroke='%23fff'%3E%3Cpath d='M24 4l6 6h8v8l6 6-6 6v8h-8l-6 6-6-6h-8v-8l-6-6 6-6v-8h8zM24 14l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM0 24h4M44 24h4M24 0v4M24 44v4M0 0l10 10M48 0L38 10M0 48l10-10M48 48L38 38'/%3E%3C/svg%3E"); }
+.now { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; width: 100%; margin-top: 16px; padding: 0; border: 0; background: none; color: #fff; text-align: left; }
+.now > span { min-width: 0; }
+.now small, .now-none small { display: block; font-size: 14px; line-height: 1.4; color: var(--night-text); }
+.now b, .now-none b { display: block; font-size: 26px; line-height: 1.25; letter-spacing: -.8px; }
+.now b svg { margin-left: 4px; vertical-align: 1px; color: var(--night-text); }
+.now em { flex: none; padding-bottom: 4px; font-size: 34px; font-style: normal; font-weight: 800; line-height: 1; letter-spacing: -1.2px; white-space: nowrap; }
+.now em i { font-size: 14px; font-style: normal; font-weight: 600; letter-spacing: 0; color: var(--night-text); }
+.now-line { position: relative; height: 8px; margin: 16px 0 24px; border-radius: 99px; background: rgba(255,255,255,.18); }
+.now-line i { display: block; width: calc(var(--done) * (100% - 24px) + 12px); height: 100%; border-radius: 99px; background: #F4F7F5; }
+.now-line svg { position: absolute; top: -8px; left: calc(var(--done) * (100% - 24px)); width: 24px; height: 24px; fill: #FFCF5C; stroke: #0A3625; stroke-width: 2; }
+.now-none { margin: 16px 0 18px; }
+.now-none small { margin-top: 2px; }
+@media (max-width: 345px) { .now b { font-size: 21px; } .now b svg { margin-left: 2px; } .now em { padding-bottom: 2px; font-size: 27px; } .now em i { font-size: 13px; } }
+/* Jarak tulisannya ke tombol di atas dan ke lembar putih di bawah sama */
+.now-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 -16px; border: 0; background: none; color: #fff; font-size: 15px; font-weight: 700; }
+.turn { overflow: hidden; margin-bottom: 6px; padding: 18px; border-radius: 24px; background: #FFFBF0; box-shadow: inset 0 0 0 1.5px #D9B25C, inset 0 0 0 5px #FFFBF0, inset 0 0 0 6px #EBD7A4; color: #2B2410; }
+.turn h3 { font-size: 15px; text-align: center; color: #7A5A12; }
+.turn p { min-height: 54px; margin: 12px 0 10px; font-family: var(--font-ar); font-size: 27px; line-height: 2; text-align: center; white-space: nowrap; direction: rtl; }
+.turn p i { font-style: normal; filter: blur(5px); opacity: .75; user-select: none; -webkit-user-select: none; }
+.turn > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.turn span { min-width: 0; }
+.turn b { display: block; font-size: 19px; letter-spacing: -.4px; }
+.turn small { display: block; font-size: 13px; line-height: 1.4; color: #756537; }
+.turn .btn-primary { flex: none; display: flex; align-items: center; gap: 7px; width: auto; min-height: 44px; margin: 0; padding: 0 18px 0 14px; font-size: 14.5px; }
 .surah-open .progress-line { margin: 8px 0 4px; }
 .surah-row .pill-btn { margin-left: 2px; }
 .page-sheet > .search-box { margin: 6px 0 0; }
